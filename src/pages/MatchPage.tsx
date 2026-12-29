@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Clock3, RotateCcw, Trophy, X } from 'lucide-react';
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { SessionHeader } from '../components/SessionHeader';
 import { seededShuffle } from '../lib/utils';
 import { useRecallStore } from '../store/useRecallStore';
 import type { Card } from '../types';
@@ -84,6 +85,7 @@ export function MatchPage() {
     setLocked(false);
     saved.current = false;
     startedAt.current = Date.now();
+    window.scrollTo(0, 0);
   }
 
   /** Compares text, not card ids: when two cards share a definition, either one is a right answer. */
@@ -117,19 +119,26 @@ export function MatchPage() {
 
   if (cards.length < 2) {
     return (
-      <div className="page game-empty"><Link to={`/sets/${setId}`} className="back-link"><ArrowLeft size={17} /> {studySet.title}</Link><h1>Add at least two cards to play Match.</h1><Link className="button button--primary" to={`/sets/${setId}`}>Back to set</Link></div>
+      <div className="page game-empty">
+        <Link to={`/sets/${setId}`} className="back-link"><ArrowLeft size={18} /> <span>{studySet.title}</span></Link>
+        <h1>Match needs at least two cards.</h1>
+        <Link className="button button--primary" to={`/sets/${setId}`}>Back to set</Link>
+      </div>
     );
   }
 
   if (!started) {
     return (
-      <div className="focus-page game-intro match-intro">
-        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered game-exit" aria-label="Exit game"><X /></Link>
-        <div className="game-intro__art" aria-hidden="true"><span>term</span><span>meaning</span></div>
-        <p className="eyebrow">Match</p><h1>Find the pair.<br />Beat the clock.</h1>
-        <p>Clear {Math.min(cards.length, PAIRS_PER_ROUND)} pairs as quickly as you can. Terms and definitions are shuffled every round.</p>
-        {Number.isFinite(best) && <div className="personal-best"><Trophy size={17} /> Personal best <strong>{best.toFixed(1)}s</strong></div>}
-        <button className="button button--accent" onClick={startRound}>Start matching</button>
+      <div className="focus-page game-intro">
+        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered game-exit" aria-label="Back to set"><X size={20} /></Link>
+        <section className="completion">
+          <div className="game-intro__art" aria-hidden="true"><span>term</span><span>meaning</span></div>
+          <p className="eyebrow">Match</p>
+          <h1>Find the pair.<br />Beat the clock.</h1>
+          <p>Clear {Math.min(cards.length, PAIRS_PER_ROUND)} pairs as fast as you can. Tap a term, then its definition.</p>
+          {Number.isFinite(best) && <div className="game-intro__best"><Trophy size={17} /> Personal best <strong>{best.toFixed(1)}s</strong></div>}
+          <button className="button button--accent" onClick={startRound}>Start matching</button>
+        </section>
       </div>
     );
   }
@@ -137,25 +146,32 @@ export function MatchPage() {
   if (complete) {
     const isBest = !Number.isFinite(previousBest) || elapsed < previousBest;
     return (
-      <div className="focus-page game-complete">
-        <Trophy />
-        <p className="eyebrow">{isBest ? 'New personal best' : 'Board cleared'}</p>
-        <h1>{elapsed.toFixed(1)}<small>seconds</small></h1>
-        <p>{roundCards.length} pairs matched without a hint.</p>
-        <div className="button-row button-row--center"><button className="button button--secondary" onClick={startRound}><RotateCcw size={18} /> Play again</button><Link to={`/sets/${setId}`} className="button button--primary">Back to set</Link></div>
+      <div className="focus-page">
+        <section className="completion">
+          <div className="completion__icon completion__icon--award"><Trophy size={34} /></div>
+          <p className="eyebrow">{isBest ? 'New personal best' : 'Board cleared'}</p>
+          <h1 className="completion__score">{elapsed.toFixed(1)}<small>seconds for {roundCards.length} pairs</small></h1>
+          {!isBest && <p>Your best is {previousBest.toFixed(1)} seconds.</p>}
+          <div className="button-row button-row--center">
+            <button className="button button--secondary" onClick={startRound}><RotateCcw size={18} /> Play again</button>
+            <Link to={`/sets/${setId}`} className="button button--accent">Back to set</Link>
+          </div>
+        </section>
       </div>
     );
   }
 
   return (
     <div className="focus-page match-game">
-      <header className="game-header"><Link to={`/sets/${setId}`} className="icon-button icon-button--bordered"><X /></Link><div><span>Match</span><strong>{studySet.title}</strong></div><p><Clock3 size={17} /> {elapsed.toFixed(1)}s</p></header>
+      <SessionHeader mode="Match" title={studySet.title} exit={`/sets/${setId}`} exitLabel="Exit game">
+        <p className="match-status"><span>{(tiles.length - matched.length) / 2} left</span><strong><Clock3 size={18} /> {elapsed.toFixed(1)}s</strong></p>
+      </SessionHeader>
       <div className="match-grid">
         {tiles.map((tile) => {
           const isMatched = matched.includes(tile.id);
           const isSelected = selected?.id === tile.id;
           const isMismatch = mismatch.includes(tile.id);
-          return <button key={tile.id} className={`match-tile match-tile--${tile.side}${isSelected ? ' is-selected' : ''}${isMatched ? ' is-matched' : ''}${isMismatch ? ' is-mismatch' : ''}`} disabled={isMatched} onClick={() => selectTile(tile)}><small>{tile.side}</small><span>{tile.value}</span></button>;
+          return <button key={tile.id} aria-pressed={isSelected} className={`match-tile match-tile--${tile.side}${isSelected ? ' is-selected' : ''}${isMatched ? ' is-matched' : ''}${isMismatch ? ' is-mismatch' : ''}`} disabled={isMatched} onClick={() => selectTile(tile)}><span>{tile.value}</span></button>;
         })}
       </div>
     </div>

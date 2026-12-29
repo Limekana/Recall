@@ -1,0 +1,65 @@
+.modal-card {
+  width: min(560px, calc(100% - 36px));
+  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  margin: auto;
+  padding: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  color: var(--paper);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.modal-card[open] { animation: rise-in 200ms var(--ease) both; }
+.modal-card::backdrop { background: rgba(3, 5, 4, 0.78); }
+html:has(.modal-card[open]) { overflow: hidden; }
+
+.modal-card__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
+.modal-card__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+.modal-card__actions .button--danger { margin-right: auto; }
+.button--danger { color: var(--danger); background: transparent; }
+@media (hover: hover) {
+  .button--danger:hover:not(:disabled) { background: var(--danger-soft); }
+}
+
+/* Replaces the action row when closing would lose typed text */
+.discard-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-2); padding: var(--space-3); border: 1px solid var(--danger-line); border-radius: var(--radius-sm); background: var(--danger-soft); }
+.discard-bar p { font-weight: 560; }
+
+.form-stack { display: grid; gap: var(--space-4); }
+.form-stack label { display: grid; gap: var(--space-2); font-size: var(--text-small); font-weight: 560; }
+.form-stack label em { margin-left: 4px; color: var(--faint); font-style: normal; font-weight: 420; }
+.text-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  outline: 0;
+  color: var(--paper);
+  background: var(--sunken);
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.text-input:focus { border-color: var(--signal); }
+textarea.text-input { resize: vertical; }
+
+.menu-wrap { position: relative; }
+.context-menu { position: absolute; z-index: 10; top: 50px; right: 0; display: grid; width: 212px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--raised); box-shadow: var(--shadow); }
+.context-menu button { display: flex; min-height: var(--tap); align-items: center; gap: var(--space-3); padding: 0 var(--space-3); border: 0; border-radius: 9px; cursor: pointer; background: transparent; font-size: var(--text-small); text-align: left; }
+@media (hover: hover) {
+  .context-menu button:hover { background: var(--hover); }
+}
+.context-menu button:focus-visible { background: var(--hover); }
+.context-menu button:focus-visible { outline-offset: -2px; }
+.context-menu button svg { color: var(--muted); }
+.context-menu button.is-danger,
+.context-menu button.is-danger svg { color: var(--danger); }
+
+@media (max-width: 760px) {
+  /* A sheet at the bottom edge */
+  .modal-card { width: 100%; max-width: 100%; max-height: calc(94dvh - var(--safe-top)); margin: auto 0 0; padding: 20px 16px max(20px, var(--safe-bottom)); border-width: 1px 0 0; border-radius: 24px 24px 0 0; }
+  .modal-card__actions .button { flex: 1 1 auto; padding-inline: 14px; }
+}

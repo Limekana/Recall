@@ -29,34 +29,32 @@ export function LibraryPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Your library"
-        title="Every set, within reach."
-        description="Create from scratch or import a spreadsheet in seconds."
-        action={<button className="button button--primary" onClick={() => setEditorOpen(true)}><Plus size={18} /> New set</button>}
+        title="Library"
+        action={<button className="button button--primary button--compact" onClick={() => setEditorOpen(true)}><Plus size={18} /> New set</button>}
       />
 
       <div className="library-toolbar">
         <label className="search-field">
           <Search size={19} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles, subjects, or tags" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search sets" placeholder="Search titles, subjects or tags" />
         </label>
-        <button className={`filter-button${showArchived ? ' is-active' : ''}`} onClick={() => setShowArchived((value) => !value)}>
-          <Archive size={18} /> {showArchived ? 'Showing archived' : 'Archived'}
+        <button className="button button--secondary filter-button" aria-pressed={showArchived} onClick={() => setShowArchived((value) => !value)}>
+          <Archive size={18} /> Archived
         </button>
       </div>
 
       {filtered.length ? (
-        <div className="set-grid set-grid--wide">
+        <div className="set-grid">
           {filtered.map((studySet) => (
             <SetCard key={studySet.id} studySet={studySet} cards={cards.filter((card) => card.setId === studySet.id)} progress={progress} />
           ))}
         </div>
       ) : (
         <div className="empty-state">
-          <Archive size={30} />
-          <h2>{query ? 'No sets match that search.' : showArchived ? 'No archived sets.' : 'Your library is empty.'}</h2>
-          <p>{query ? 'Try another title, subject, or tag.' : 'Create a set to start building durable memories.'}</p>
-          {!query && !showArchived && <button className="button button--primary" onClick={() => setEditorOpen(true)}><Plus size={18} /> Create a set</button>}
+          {query ? <Search size={28} /> : <Archive size={28} />}
+          <h2>{query ? 'No matches' : showArchived ? 'No archived sets' : 'No sets yet'}</h2>
+          <p>{query ? 'Try another title, subject or tag.' : showArchived ? 'Sets you archive move here and leave Review.' : 'Create a set, then type cards or paste them from a spreadsheet.'}</p>
+          {!query && !showArchived && <button className="button button--accent" onClick={() => setEditorOpen(true)}><Plus size={18} /> Create a set</button>}
         </div>
       )}
 

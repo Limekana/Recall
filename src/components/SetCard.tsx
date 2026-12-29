@@ -1,4 +1,4 @@
-import { ArrowUpRight, Layers3, Star } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getDueCards } from '../engine/learningEngine';
 import type { Card, CardProgress, StudySet } from '../types';
@@ -24,11 +24,11 @@ export function SetCard({ studySet, cards, progress }: {
       </div>
       <h3>{studySet.title}</h3>
       <div className="set-card__stats">
-        <span><Layers3 size={14} /> {cards.length} {cards.length === 1 ? 'card' : 'cards'}</span>
-        {starred > 0 && <span><Star size={14} /> {starred}</span>}
+        <span>{cards.length} {cards.length === 1 ? 'card' : 'cards'}</span>
+        {starred > 0 && <span>{starred} starred</span>}
         {due > 0 && <span className="set-card__due">{due} due</span>}
       </div>
-      <MasteryBar value={mastery} compact />
+      <MasteryBar value={mastery} />
     </Link>
   );
 }

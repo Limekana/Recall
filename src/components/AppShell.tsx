@@ -33,11 +33,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NavLink key={to} to={to} end={end} className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}>
               <Icon size={19} strokeWidth={1.8} />
               <span>{label}</span>
-              {to === '/sync' && syncBroken && <i className="nav-alert" aria-label="Sync problem" />}
+              {to === '/sync' && syncBroken && <i className="nav-alert" role="img" aria-label="Sync problem" />}
             </NavLink>
           ))}
         </nav>
-        <p className="local-note"><span /> Local first</p>
+        <p className="local-note"><span /> Saved on this device</p>
       </aside>
 
       <main className="app-content">{children}</main>
@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `bottom-nav__link${isActive ? ' is-active' : ''}`}>
             <Icon size={21} strokeWidth={1.8} />
             <span>{label}</span>
-            {to === '/sync' && syncBroken && <i className="nav-alert" aria-label="Sync problem" />}
+            {to === '/sync' && syncBroken && <i className="nav-alert" role="img" aria-label="Sync problem" />}
           </NavLink>
         ))}
       </nav>

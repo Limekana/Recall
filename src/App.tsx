@@ -55,9 +55,9 @@ export default function App() {
 
   if (!ready) {
     return (
-      <div className="launch-screen" aria-label="Opening Recall">
+      <div className="launch-screen" role="status">
         <div className="brand-mark brand-mark--large"><RecallMark /></div>
-        <p>Gathering your memories…</p>
+        <p>Opening your library…</p>
       </div>
     );
   }
@@ -65,8 +65,7 @@ export default function App() {
   if (error) {
     return (
       <div className="fatal-state">
-        <p className="eyebrow">Local storage unavailable</p>
-        <h1>Recall could not open your library.</h1>
+        <h1>Recall couldn’t open your library.</h1>
         <p>{error}</p>
         <button className="button button--primary" onClick={() => window.location.reload()}>Try again</button>
       </div>

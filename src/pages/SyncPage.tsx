@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, Cloud, Copy, GitMerge, KeyRound, LogOut, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
+import { AlertTriangle, Check, Cloud, Copy, GitMerge, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
+import { SwitchRow } from '../components/SwitchRow';
 import { useRecallStore } from '../store/useRecallStore';
 import { useSyncStore } from '../store/useSyncStore';
 
@@ -27,8 +28,6 @@ export function SyncPage() {
   const syncNow = useSyncStore((state) => state.syncNow);
   const setAutoSync = useSyncStore((state) => state.setAutoSync);
 
-  const localStats = { sets: sets.length, cards: cards.length };
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (key.trim().length < 32) return;
@@ -39,36 +38,31 @@ export function SyncPage() {
   }
 
   return (
-    <div className="page sync-page">
-      <PageHeader
-        eyebrow="Your private cloud layer"
-        title="Sync"
-        description="Keep the same Recall library on your phone and desktop without giving up offline access."
-      />
+    <div className="page">
+      <PageHeader title="Sync" description="Keep the same sets and progress on your phone and computer." />
+
+      {(notice || error) && <div className={`sync-message${error ? ' sync-message--error' : ''}`} role="status">{error ? <AlertTriangle size={20} /> : <Check size={20} />}{error ?? notice}</div>}
 
       {!authReady ? (
-        <section className="sync-loading"><RefreshCw className="is-spinning" /><p>Opening private sync…</p></section>
+        <section className="sync-loading"><RefreshCw className="is-spinning" /><p>Opening sync…</p></section>
       ) : !connected ? (
         <div className="sync-auth-layout">
+          <form className="sync-auth-card" onSubmit={submit}>
+            <h2>Connect this device</h2>
+            <p>Use the same key on the website and in the Android app. Your sets stay on this device when you connect or disconnect.</p>
+            <label><span>Private sync key</span><input className="text-input" type="password" autoComplete="off" spellCheck={false} minLength={32} value={key} onChange={(event) => setKey(event.target.value)} placeholder="Paste your key" required /></label>
+            <button className="button button--accent button--full" disabled={submitting || key.trim().length < 32}>{submitting ? 'Connecting…' : 'Connect and sync'}</button>
+            <p className="sync-fine-print">Anyone with this key can open your library, so keep it private. Recall saves it only on this device.</p>
+          </form>
+
           <section className="sync-promise">
-            <div className="sync-promise__mark"><KeyRound /></div>
-            <p className="eyebrow">One key · every device</p>
-            <h2>Your library travels. Your offline copy stays.</h2>
+            <h2>How sync works</h2>
             <ul>
-              <li><ShieldCheck /><span><strong>Private by design</strong><small>Only devices with your personal key can open the cloud copy.</small></span></li>
-              <li><Cloud /><span><strong>Local first</strong><small>Study, edit, and review without a connection.</small></span></li>
-              <li><GitMerge /><span><strong>Changes merge automatically</strong><small>Study on both devices; new cards, edits, deletions and progress combine on the next sync.</small></span></li>
+              <li><Cloud size={22} /><span><strong>Works offline</strong><small>Everything is saved on this device first. Changes sync when you’re back online.</small></span></li>
+              <li><GitMerge size={22} /><span><strong>Devices merge</strong><small>New cards, edits, deletions and progress from both devices are combined.</small></span></li>
+              <li><ShieldCheck size={22} /><span><strong>One private key</strong><small>Only devices with your key can open the synced copy.</small></span></li>
             </ul>
           </section>
-
-          <form className="sync-auth-card" onSubmit={submit}>
-            <div className="sync-key-badge"><KeyRound size={15} /> Personal sync</div>
-            <div><p className="eyebrow">Connect this device</p><h2>Enter your private key.</h2></div>
-            <p className="sync-auth-card__intro">Use the same key on the website and Android app. Your existing sets remain on this device when you connect or disconnect.</p>
-            <label><span>Private sync key</span><input type="password" autoComplete="off" spellCheck={false} minLength={32} value={key} onChange={(event) => setKey(event.target.value)} placeholder="Paste your key" required /></label>
-            <button className="button button--accent button--full" disabled={submitting || key.trim().length < 32}>{submitting ? 'Connecting…' : 'Connect and sync'}</button>
-            <p className="sync-fine-print">Keep this key private. Recall stores it on this device, never in the public app code.</p>
-          </form>
         </div>
       ) : (
         <>
@@ -77,27 +71,23 @@ export function SyncPage() {
               {status === 'syncing' ? <RefreshCw className="is-spinning" /> : status === 'error' ? <AlertTriangle /> : <Cloud />}
             </div>
             <div className="sync-status-card__copy">
-              <p className="eyebrow">{status === 'error' ? 'Sync needs attention' : status === 'syncing' ? 'Syncing now' : 'Private sync connected'}</p>
-              <h2>Your Recall library</h2>
+              <h2>{status === 'error' ? 'Sync didn’t finish' : status === 'syncing' ? 'Syncing…' : 'Connected'}</h2>
               <p>Last sync: {formatSyncTime(lastSyncedAt)}</p>
             </div>
-            <button className="button button--accent" disabled={status === 'syncing'} onClick={() => void syncNow()}><RefreshCw size={17} /> Sync now</button>
+            <button className="button button--accent" disabled={status === 'syncing'} onClick={() => void syncNow()}><RefreshCw size={18} /> Sync now</button>
           </section>
 
-          <section className="sync-device-grid">
-            <article><div><Smartphone /><span><small>On this device</small><strong>{localStats.sets} sets · {localStats.cards} cards</strong></span></div><Check /></article>
-            <article><div><RefreshCw /><span><small>Automatic sync</small><strong>{autoSync ? 'On' : 'Off'}</strong></span></div><button className={`switch${autoSync ? ' is-on' : ''}`} role="switch" aria-checked={autoSync} onClick={() => void setAutoSync(!autoSync)}><span /></button></article>
-            <article><div><ShieldCheck /><span><small>Offline access</small><strong>Always available</strong></span></div><Check /></article>
+          <section className="sync-details" aria-label="Sync settings">
+            <SwitchRow label="Sync automatically" description="After each change and when you open the app." checked={autoSync} onChange={(checked) => void setAutoSync(checked)} />
+            <div><span>On this device</span><strong>{sets.length} {sets.length === 1 ? 'set' : 'sets'}, {cards.length} {cards.length === 1 ? 'card' : 'cards'}</strong></div>
           </section>
 
           <div className="sync-key-actions">
-            <button className="sync-signout" onClick={() => void copyKey()}><Copy size={17} /> Copy key for another device</button>
-            <button className="sync-signout" disabled={status === 'syncing'} onClick={disconnect}><LogOut size={17} /> Disconnect this device</button>
+            <button className="button button--secondary" onClick={() => void copyKey()}><Copy size={18} /> Copy key for another device</button>
+            <button className="button button--danger" disabled={status === 'syncing'} onClick={disconnect}><LogOut size={18} /> Disconnect this device</button>
           </div>
         </>
       )}
-
-      {(notice || error) && <div className={`sync-message${error ? ' sync-message--error' : ''}`} role="status">{error ? <AlertTriangle /> : <Check />}{error ?? notice}</div>}
     </div>
   );
 }

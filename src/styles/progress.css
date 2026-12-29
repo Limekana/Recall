@@ -1,0 +1,54 @@
+.progress-overview { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: clamp(28px, 5vw, 64px); padding: 32px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface); }
+.mastery-dial { position: relative; display: grid; width: 196px; height: 196px; place-items: center; border-radius: 50%; background: conic-gradient(var(--signal) var(--mastery), var(--line) 0); }
+.mastery-dial::before { position: absolute; border-radius: 50%; background: var(--surface); content: ''; inset: 11px; }
+.mastery-dial span { z-index: 1; display: grid; justify-items: center; }
+.mastery-dial strong { font-family: var(--serif); font-size: 3.25rem; font-weight: 530; line-height: 1; }
+.mastery-dial small { margin-top: 4px; color: var(--muted); font-size: var(--text-small); }
+.progress-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-5); }
+.progress-metrics > div { display: flex; align-items: baseline; gap: 10px; padding: 18px 0; border-top: 1px solid var(--line); }
+.progress-metrics > div:nth-child(-n + 2) { border-top: 0; }
+.progress-metrics dt { order: 1; color: var(--muted); font-size: var(--text-small); }
+.progress-metrics dd { font-family: var(--serif); font-size: 2rem; line-height: 1.1; }
+
+.distribution-bar { display: flex; height: 12px; gap: 2px; }
+.distribution-bar span { min-width: 0; }
+.distribution-bar span:first-child { border-radius: 6px 0 0 6px; }
+.distribution-bar span:last-child { border-radius: 0 6px 6px 0; }
+.is-strong { background: var(--green); }
+.is-building { background: var(--signal); }
+.is-learning { background: var(--amber); }
+.is-new { background: var(--line-control); }
+.distribution-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; color: var(--muted); font-size: var(--text-small); }
+.distribution-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.distribution-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.distribution-legend strong { color: var(--paper); font-weight: 640; }
+
+.progress-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
+.set-progress-row { display: grid; min-height: 76px; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: var(--space-4); padding-block: 10px; border-top: 1px solid var(--line); }
+@media (hover: hover) {
+  .set-progress-row:hover strong { color: var(--signal); }
+}
+.set-progress-row strong { display: block; font-family: var(--serif); font-size: 1.125rem; font-weight: 550; line-height: 1.25; overflow-wrap: anywhere; }
+.set-progress-row small { color: var(--muted); font-size: var(--text-small); }
+.session-row { display: grid; min-height: 76px; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); border-top: 1px solid var(--line); }
+.session-row__icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 11px; color: var(--green); background: var(--green-soft); }
+.session-row__icon--rapid { color: var(--coral); background: var(--coral-soft); }
+.session-row__icon--blast { color: var(--signal); background: var(--signal-soft); }
+.session-row__icon--match { color: var(--amber); background: var(--amber-soft); }
+.session-row__icon--test { color: var(--blue); background: var(--blue-soft); }
+.session-row strong { display: block; font-size: var(--text-body); font-weight: 560; }
+.session-row span { display: block; overflow: hidden; color: var(--muted); font-size: var(--text-small); text-overflow: ellipsis; white-space: nowrap; }
+.session-row em { font-family: var(--serif); font-size: 1.125rem; font-style: normal; }
+.empty-inline { padding: var(--space-5) 0; border-top: 1px solid var(--line); color: var(--muted); }
+
+@media (max-width: 1040px) { .progress-columns { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .progress-overview { grid-template-columns: 1fr; justify-items: center; gap: var(--space-4); padding: 24px 18px 10px; }
+  .mastery-dial { width: 168px; height: 168px; }
+  .mastery-dial strong { font-size: 2.75rem; }
+  .progress-metrics { width: 100%; }
+  .progress-metrics > div { flex-direction: column; gap: 2px; padding: 12px 0; }
+  .progress-metrics > div:nth-child(2) { border-top: 0; }
+  .progress-metrics dd { font-size: 1.625rem; }
+  .set-progress-row { grid-template-columns: minmax(0, 1fr) 112px; }
+}

@@ -1,20 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Eye,
-  RotateCcw,
-  Shuffle,
-  Sparkles,
-  ThumbsUp,
-  X
-} from 'lucide-react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, RotateCcw, Shuffle } from 'lucide-react';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { QuestionStage } from '../components/QuestionStage';
+import { SessionHeader, SessionProgress } from '../components/SessionHeader';
+import { textSize } from '../components/textSize';
 import { EMPTY_PROGRESS, orderForLearning } from '../engine/learningEngine';
 import { buildLearnQuestion } from '../engine/questions';
 import { getCardSide, gradeAnswer, seededShuffle } from '../lib/utils';
+import { timeUntilReview } from '../lib/reviewTime';
 import { useRecallStore } from '../store/useRecallStore';
 import type { CardProgress, QuestionKind, TestQuestion } from '../types';
 
@@ -228,85 +221,57 @@ export function StudyPage() {
 
   if (isComplete) {
     const percentage = Math.round((correctCount / Math.max(1, correctCount + weakIds.length)) * 100);
+    const missed = new Set(weakIds).size;
     return (
-      <div className="focus-page completion-screen">
-        <div className="completion-orbit"><CheckCircle2 /></div>
-        <p className="eyebrow">Session complete</p>
-        <h1>{percentage >= 80 ? 'That memory is taking hold.' : 'A useful first pass.'}</h1>
-        <p>You answered {correctCount} correctly. {weakIds.length ? `${new Set(weakIds).size} cards need another look.` : 'Nothing slipped through.'}</p>
-        <div className="completion-score"><strong>{percentage}%</strong><span>accuracy</span></div>
-        <div className="button-row button-row--center">
-          <button className="button button--secondary" onClick={restart}><RotateCcw size={18} /> Again</button>
-          <button className="button button--primary" onClick={() => navigate(`/sets/${setId}`)}>Back to set <ArrowRight size={18} /></button>
-        </div>
+      <div className="focus-page">
+        <section className="completion">
+          <div className="completion__icon"><Check size={34} /></div>
+          <p className="eyebrow">{isLearn ? 'Learn' : 'Flashcards'} finished</p>
+          <h1 className="completion__score">{percentage}%<small>{correctCount} of {correctCount + weakIds.length} answers correct</small></h1>
+          <p>{!missed ? 'You got every card right.' : isLearn
+            ? `You missed ${missed} ${missed === 1 ? 'card' : 'cards'} at first and got ${missed === 1 ? 'it' : 'them'} right later.`
+            : `${missed} ${missed === 1 ? 'card is' : 'cards are'} still unsure. Find ${missed === 1 ? 'it' : 'them'} in Review in a few minutes.`}</p>
+          <div className="button-row button-row--center">
+            <button className="button button--secondary" onClick={restart}><RotateCcw size={18} /> Again</button>
+            <button className="button button--accent" onClick={() => navigate(`/sets/${setId}`)}>Back to set <ArrowRight size={18} /></button>
+          </div>
+        </section>
       </div>
     );
   }
 
   if (!currentCard) return null;
   const cardSide = getCardSide(currentCard, reverse);
-  const progressPercent = Math.min(100, Math.round((position / Math.max(1, queue.length)) * 100));
+  const answered = feedback ? progress[feedback.cardId] : undefined;
 
   return (
-    <div className="focus-page study-session">
-      <header className="session-header">
-        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered" aria-label="Exit session"><X /></Link>
-        <div className="session-header__title"><span>{isLearn ? 'Learn' : 'Flashcards'}</span><strong>{studySet.title}</strong></div>
+    <div className="focus-page">
+      <SessionHeader mode={isLearn ? 'Learn' : 'Flashcards'} title={studySet.title} exit={`/sets/${setId}`} exitLabel="Exit session">
         <div className="session-tools">
-          <button className={`icon-button icon-button--bordered${shuffle ? ' is-active' : ''}`} disabled={Boolean(feedback)} onClick={toggleShuffle} aria-label="Shuffle cards"><Shuffle size={18} /></button>
-          <button className={`direction-toggle${reverse ? ' is-active' : ''}`} disabled={Boolean(feedback)} onClick={() => { setReverse((value) => !value); setTypedAnswer(''); }} aria-label="Reverse term and definition">A ↔ B</button>
+          <button className={`icon-button icon-button--bordered${shuffle ? ' is-active' : ''}`} disabled={Boolean(feedback)} onClick={toggleShuffle} aria-pressed={shuffle} aria-label="Shuffle cards" title="Shuffle cards"><Shuffle size={18} /></button>
+          <button className={`icon-button icon-button--bordered${reverse ? ' is-active' : ''}`} disabled={Boolean(feedback)} onClick={() => { setReverse((value) => !value); setTypedAnswer(''); }} aria-pressed={reverse} aria-label="Swap term and definition" title="Swap term and definition"><ArrowLeftRight size={18} /></button>
         </div>
-      </header>
-      <div className="session-progress"><span style={{ width: `${progressPercent}%` }} /></div>
-      <p className="session-counter">{position + 1} / {queue.length}</p>
+      </SessionHeader>
+      <SessionProgress position={position} total={queue.length} />
 
       {isLearn && question ? (
-        <section className="learn-stage">
-          <div className="learn-prompt">
-            <p className="eyebrow">{question.kind === 'typed' ? (reverse ? 'Type the definition' : 'Type the term') : 'Choose the answer'}</p>
-            <h1>{question.prompt}</h1>
-          </div>
-
-          {question.kind === 'choice' ? (
-            <div className="answer-grid">
-              {question.options?.map((option, index) => {
-                const isAnswer = option === question.answer;
-                const state = !feedback ? '' : isAnswer ? ' is-correct' : option === feedback.given ? ' is-wrong' : '';
-                return (
-                  <button key={option} className={`answer-option${state}`} disabled={Boolean(feedback)} onClick={() => void gradeLearn(isAnswer, 'choice', option)}>
-                    <span>{String.fromCharCode(65 + index)}</span>{option}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <form className="typed-answer" onSubmit={submitTyped}>
-              <input ref={typedInput} value={typedAnswer} onChange={(event) => setTypedAnswer(event.target.value)} placeholder="Type what you remember…" disabled={Boolean(feedback)} autoComplete="off" />
-              {!feedback && <button className="button button--primary" disabled={!typedAnswer.trim()}>Check answer</button>}
-            </form>
-          )}
-
-          {feedback && (
-            <div className={`answer-feedback${feedback.correct ? ' is-correct' : ' is-wrong'}`}>
-              <div>{feedback.correct ? <Check size={22} /> : <X size={22} />}</div>
-              <div>
-                <strong>{feedback.overridden ? 'Counted as correct' : feedback.typo ? 'Correct — small typo' : feedback.correct ? 'Correct' : 'Not quite'}</strong>
-                {feedback.typo && <span>You wrote: {feedback.given} · Spelling: {feedback.answer}</span>}
-                {feedback.correct && !feedback.overridden && !feedback.typo && <span>That answer will return at a longer interval.</span>}
-                {feedback.kind === 'typed' && !feedback.correct && <span>You wrote: {feedback.given}</span>}
-                {(!feedback.correct || feedback.overridden) && <span>The answer is: {feedback.answer}</span>}
-              </div>
-              <div className="answer-feedback__actions">
-                {!feedback.correct && feedback.kind === 'typed' && (
-                  <button className="button button--secondary" onClick={() => void overrideLearn()}><ThumbsUp size={16} /> I was right</button>
-                )}
-                <button className="button button--primary" onClick={nextLearn}>Continue <ArrowRight size={17} /></button>
-              </div>
-            </div>
-          )}
-        </section>
+        <QuestionStage
+          question={question}
+          label={question.kind === 'typed' ? (reverse ? 'Type the definition' : 'Type the term') : 'Choose the answer'}
+          feedback={feedback}
+          typedAnswer={typedAnswer}
+          typedInput={typedInput}
+          correctNote={answered && answered !== feedback?.before ? `Next review in ${timeUntilReview(answered, answered.lastSeen ?? 0)}.` : ''}
+          wrongNote="This card comes back later in the session."
+          continueLabel="Continue"
+          onTypedChange={setTypedAnswer}
+          onChoose={(option) => void gradeLearn(option === question.answer, 'choice', option)}
+          onSubmitTyped={submitTyped}
+          onOverride={() => void overrideLearn()}
+          onContinue={nextLearn}
+        />
       ) : (
-        <section className="flashcard-stage">
+        <section className="study-stage">
           {/* Keyed per turn: reusing the element would show the next answer while it flips back. */}
           <button
             key={`${round}:${position}:${currentCard.id}`}
@@ -320,14 +285,26 @@ export function StudyPage() {
               setTouchStart(null);
             }}
           >
-            <span className="flip-card__face flip-card__front"><small>{reverse ? 'Definition' : 'Term'}</small><strong>{cardSide.prompt}</strong><em><Eye size={16} /> Tap to reveal</em></span>
-            <span className="flip-card__face flip-card__back"><small>{reverse ? 'Term' : 'Definition'}</small><strong>{cardSide.answer}</strong><em>Tap to see the prompt</em></span>
+            <span className="flip-card__face flip-card__front" aria-hidden={flipped}>
+              <span className="flip-card__label">{reverse ? 'Definition' : 'Term'}</span>
+              <span className="flip-card__text"><strong className={textSize(cardSide.prompt)}>{cardSide.prompt}</strong></span>
+            </span>
+            <span className="flip-card__face flip-card__back" aria-hidden={!flipped}>
+              <span className="flip-card__label">{reverse ? 'Term' : 'Definition'}</span>
+              <span className="flip-card__text"><strong className={textSize(cardSide.answer)}>{cardSide.answer}</strong></span>
+            </span>
           </button>
-          <div className={`recall-controls${flipped ? ' is-visible' : ''}`} aria-hidden={!flipped}>
-            <button className="recall-button recall-button--again" disabled={!flipped} onClick={() => advanceFlashcard(false)}><ArrowLeft size={19} /><span><small>Still learning</small>Show sooner</span></button>
-            <button className="recall-button recall-button--know" disabled={!flipped} onClick={() => advanceFlashcard(true)}><span><small>Know it</small>Longer interval</span><ArrowRight size={19} /></button>
+          <div className="recall-controls">
+            {flipped ? (
+              <>
+                <button className="recall-button recall-button--again" onClick={() => advanceFlashcard(false)}><ArrowLeft size={19} /><span>Still learning<small>Comes back sooner</small></span></button>
+                <button className="recall-button recall-button--know" onClick={() => advanceFlashcard(true)}><span>Know it<small>Waits longer</small></span><ArrowRight size={19} /></button>
+              </>
+            ) : (
+              <button className="button button--accent" onClick={() => setFlipped(true)}>Show answer</button>
+            )}
           </div>
-          <p className="keyboard-hint"><Sparkles size={15} /> Space to flip · arrows to grade</p>
+          <p className="keyboard-hint"><kbd>Space</kbd> flips the card, <kbd>←</kbd> still learning, <kbd>→</kbd> know it</p>
         </section>
       )}
     </div>

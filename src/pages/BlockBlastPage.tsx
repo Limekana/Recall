@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowRight, Grid3X3, Lock, RotateCcw, Sparkles, ThumbsUp, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Lock, RotateCcw, ThumbsUp, Trophy, X } from 'lucide-react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   BLAST_BOARD_SIZE,
@@ -11,6 +11,7 @@ import {
   type BlastBoard,
   type BlastShape
 } from '../engine/blockBlast';
+import { textSize } from '../components/textSize';
 import { EMPTY_PROGRESS } from '../engine/learningEngine';
 import { buildLearnQuestion } from '../engine/questions';
 import { gradeAnswer, seededShuffle } from '../lib/utils';
@@ -286,6 +287,7 @@ export function BlockBlastPage() {
     setPhase('playing');
     saved.current = false;
     startedAt.current = Date.now();
+    window.scrollTo(0, 0);
   }
 
   function rewardCorrect(pieces: BlastPiece[], note?: string) {
@@ -293,7 +295,7 @@ export function BlockBlastPage() {
     setTray(nextTray);
     setCorrectAnswers((value) => value + 1);
     setScore((value) => value + 50);
-    setFlash(note ?? (nextTray.every((piece) => piece.charged) ? 'All three charged — place them!' : 'Charged! Drag it onto the board.'));
+    setFlash(note ?? (nextTray.every((piece) => piece.charged) ? 'All three pieces earned' : 'Piece earned'));
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setFlash(null), note ? 3200 : 1600);
     return nextTray;
@@ -308,7 +310,7 @@ export function BlockBlastPage() {
     void answerCard(question.cardId, { correct, kind: question.kind, answeredAt: Date.now() });
     setAnswers((value) => value + 1);
     if (correct) {
-      askNext(cardQueue, rewardCorrect(tray, typedGrade === 'typo' ? `Close enough — it’s spelled “${question.answer}”.` : undefined));
+      askNext(cardQueue, rewardCorrect(tray, typedGrade === 'typo' ? `Spelling: ${question.answer}` : undefined));
       return;
     }
     weakCardIds.current.add(question.cardId);
@@ -425,31 +427,44 @@ export function BlockBlastPage() {
   }
 
   if (cards.length < 3) {
-    return <div className="page game-empty"><Link to={`/sets/${setId}`} className="back-link">← {studySet.title}</Link><h1>Add at least three cards to play Block Blast.</h1><Link className="button button--primary" to={`/sets/${setId}`}>Back to set</Link></div>;
+    return (
+      <div className="page game-empty">
+        <Link to={`/sets/${setId}`} className="back-link"><ArrowLeft size={18} /> <span>{studySet.title}</span></Link>
+        <h1>Block Blast needs at least three cards.</h1>
+        <Link className="button button--primary" to={`/sets/${setId}`}>Back to set</Link>
+      </div>
+    );
   }
 
   if (phase === 'finished') {
     return (
-      <div className="focus-page game-complete blast-complete">
-        <Trophy />
-        <p className="eyebrow">Mosaic complete</p>
-        <h1>{score.toLocaleString()}<small>points</small></h1>
-        <p>{lines} {lines === 1 ? 'line' : 'lines'} cleared · {answers ? Math.round((correctAnswers / answers) * 100) : 0}% recall accuracy</p>
-        <div className="button-row button-row--center"><button className="button button--secondary" onClick={startGame}><RotateCcw size={18} /> Again</button><Link className="button button--primary" to={`/sets/${setId}`}>Back to set</Link></div>
+      <div className="focus-page">
+        <section className="completion">
+          <div className="completion__icon completion__icon--award"><Trophy size={34} /></div>
+          <p className="eyebrow">No more moves</p>
+          <h1 className="completion__score">{score.toLocaleString()}<small>points</small></h1>
+          <p>{lines} {lines === 1 ? 'line' : 'lines'} cleared. {answers ? Math.round((correctAnswers / answers) * 100) : 0}% of your answers were right.</p>
+          <div className="button-row button-row--center">
+            <button className="button button--secondary" onClick={startGame}><RotateCcw size={18} /> Play again</button>
+            <Link className="button button--accent" to={`/sets/${setId}`}>Back to set</Link>
+          </div>
+        </section>
       </div>
     );
   }
 
   if (phase === 'intro') {
     return (
-      <div className="focus-page game-intro blast-intro">
-        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered game-exit" aria-label="Back to set"><X /></Link>
-        <div className="blast-intro__mosaic" aria-hidden="true">{Array.from({ length: 36 }, (_, index) => <i key={index} className={[1, 2, 7, 8, 13, 14, 15, 20, 21, 26, 27, 28, 33, 34].includes(index) ? 'is-lit' : ''} />)}</div>
-        <p className="eyebrow">Block Blast</p>
-        <h1>Know it.<br />Place it.</h1>
-        <p>Every correct answer charges one piece. Drag charged pieces onto the board to clear rows and columns — a new set of three only arrives once you’ve earned and placed them all.</p>
-        {bestScore > 0 && <span className="blast-best"><Trophy size={14} /> Best {bestScore.toLocaleString()}</span>}
-        <button className="button button--accent" onClick={startGame}>Build a mosaic <Sparkles size={18} /></button>
+      <div className="focus-page game-intro">
+        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered game-exit" aria-label="Back to set"><X size={20} /></Link>
+        <section className="completion">
+          <div className="blast-intro__mosaic" aria-hidden="true">{Array.from({ length: 36 }, (_, index) => <i key={index} className={[1, 2, 7, 8, 13, 14, 15, 20, 21, 26, 27, 28, 33, 34].includes(index) ? 'is-lit' : ''} />)}</div>
+          <p className="eyebrow">Block Blast</p>
+          <h1>Know it.<br />Place it.</h1>
+          <p>Each right answer earns a piece. Drag it onto the board and fill rows or columns to clear them. Place all three pieces to get new ones.</p>
+          {bestScore > 0 && <div className="game-intro__best"><Trophy size={17} /> Best score <strong>{bestScore.toLocaleString()}</strong></div>}
+          <button className="button button--accent" onClick={startGame}>Start playing</button>
+        </section>
       </div>
     );
   }
@@ -460,43 +475,45 @@ export function BlockBlastPage() {
   return (
     <div className={`focus-page blast-game${drag?.moved ? ' is-dragging' : ''}`}>
       <header className="blast-hud">
-        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered" aria-label="Leave Block Blast"><X /></Link>
+        <h1 className="sr-only">Block Blast</h1>
+        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered" aria-label="Exit game"><X size={20} /></Link>
         <div><small>Score</small><strong>{score.toLocaleString()}</strong></div>
         <div><small>Lines</small><strong>{lines}</strong></div>
         <div className={combo > 1 ? 'is-hot' : ''}><small>Combo</small><strong>×{Math.max(1, combo)}</strong></div>
       </header>
 
-      <main className="blast-stage">
+      <div className="blast-stage">
         <section className="blast-recall" aria-live="polite">
-          <div className="blast-charge" aria-label={`${earned} of ${TRAY_SIZE} pieces earned this round`}>
+          <div className="blast-charge">
             {Array.from({ length: TRAY_SIZE }, (_, index) => <i key={index} className={index < earned ? 'is-on' : ''} />)}
-            <span>{earned}/{TRAY_SIZE} pieces earned</span>
+            <span>{earned} of {TRAY_SIZE} earned</span>
+            {flash && question && !miss && <em className="blast-flash">{flash}</em>}
           </div>
           {miss ? (
             <div className="blast-miss">
-              <div className="blast-feedback is-wrong"><Sparkles /><span><strong>Not quite</strong>
-                {miss.given !== undefined && miss.question.kind === 'typed' && <small>You wrote: {miss.given}</small>}
-                <small>Answer: {miss.question.answer}</small></span></div>
+              <strong>Not quite</strong>
+              {miss.given !== undefined && miss.question.kind === 'typed' && <span>You wrote: {miss.given}</span>}
+              <span>Answer: <b>{miss.question.answer}</b></span>
               <div className="blast-miss__actions">
-                {miss.question.kind === 'typed' && <button className="button button--secondary" onClick={overrideMiss}><ThumbsUp size={16} /> I was right</button>}
-                <button className="button button--primary" onClick={continueAfterMiss} autoFocus>Next question <ArrowRight size={16} /></button>
+                {miss.question.kind === 'typed' && <button className="button button--secondary" onClick={overrideMiss}><ThumbsUp size={17} /> I was right</button>}
+                <button className="button button--primary" onClick={continueAfterMiss} autoFocus>Next question <ArrowRight size={18} /></button>
               </div>
             </div>
           ) : question ? (
             <>
-              <div className="blast-recall__heading"><span>{question.kind === 'typed' ? 'Type the term' : 'Choose the answer'}</span>{flash && <em className="blast-flash">{flash}</em>}</div>
-              <h1>{question.prompt}</h1>
+              <p className="eyebrow">{question.kind === 'typed' ? 'Type the term' : 'Choose the answer'}</p>
+              <h2 className={textSize(question.prompt)}>{question.prompt}</h2>
               {question.kind === 'typed' ? (
                 <form className="blast-typed" onSubmit={(event) => { event.preventDefault(); if (typedAnswer.trim()) submitAnswer(typedAnswer); }}>
-                  <input ref={typedInput} value={typedAnswer} onChange={(event) => setTypedAnswer(event.target.value)} placeholder="Type what you remember…" autoComplete="off" enterKeyHint="done" />
+                  <input ref={typedInput} className="text-input" value={typedAnswer} onChange={(event) => setTypedAnswer(event.target.value)} aria-label="Your answer" placeholder="Type your answer" autoComplete="off" enterKeyHint="done" />
                   <button className="button button--primary" disabled={!typedAnswer.trim()}>Check</button>
                 </form>
               ) : (
-                <div className="blast-options">{question.options?.map((option) => <button key={option} onClick={() => submitAnswer(option)}>{option}</button>)}</div>
+                <div className={`blast-options${question.options?.some((option) => option.length > 60) ? ' is-long' : ''}`}>{question.options?.map((option) => <button key={option} onClick={() => submitAnswer(option)}>{option}</button>)}</div>
               )}
             </>
           ) : (
-            <div className="blast-prompt"><Grid3X3 /><span><strong>{flash ?? 'All pieces charged'}</strong><small>Drag each piece onto the board. Placing all three deals a new set.</small></span></div>
+            <div className="blast-prompt"><strong>{flash ?? 'All three pieces earned'}</strong><span>Drag them onto the board. New pieces come when all three are placed.</span></div>
           )}
         </section>
 
@@ -540,7 +557,7 @@ export function BlockBlastPage() {
                 ].filter(Boolean).join(' ')}
                 type="button"
                 aria-pressed={selectedId === piece.instanceId}
-                aria-label={piece.charged ? 'Charged piece: drag it onto the board, or tap it and then tap a cell' : 'Locked piece: answer a question correctly to charge it'}
+                aria-label={piece.charged ? 'Earned piece: drag it onto the board, or tap it and then tap a cell' : 'Locked piece: answer a question correctly to earn it'}
                 onPointerDown={(event) => onPiecePointerDown(event, piece)}
                 onPointerMove={onPiecePointerMove}
                 onPointerUp={(event) => onPiecePointerUp(event, piece)}
@@ -551,12 +568,12 @@ export function BlockBlastPage() {
                 }}
               >
                 <ShapeGlyph shape={piece.shape} />
-                <span>{piece.charged ? 'drag' : <><Lock size={9} /> answer</>}</span>
+                <span className="blast-tray__label">{piece.charged ? 'Drag' : <><Lock size={12} /> Answer</>}</span>
               </button>
             );
           })}
         </section>
-      </main>
+      </div>
 
       {ghost && draggedPiece && drag && (
         <div className="blast-ghost" style={{ left: ghost.left, top: ghost.top }} aria-hidden="true">
