@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useDismiss } from '../lib/backStack';
+import type { SetInput } from '../store/useRecallStore';
 import type { StudySet } from '../types';
+import { LanguageSelect } from './LanguageSelect';
 
 interface SetEditorProps {
   open: boolean;
   initial?: StudySet | null;
   onClose: () => void;
-  onSave: (values: { title: string; subject: string; tags: string[] }) => Promise<void>;
+  onSave: (values: SetInput) => Promise<void>;
 }
 
 export function SetEditor({ open, initial, onClose, onSave }: SetEditorProps) {
@@ -18,7 +21,12 @@ function SetEditorDialog({ initial, onClose, onSave }: Omit<SetEditorProps, 'ope
   const [title, setTitle] = useState(initial?.title ?? '');
   const [subject, setSubject] = useState(initial?.subject ?? '');
   const [tags, setTags] = useState(initial?.tags.join(', ') ?? '');
+  const [termLang, setTermLang] = useState(initial?.termLang);
+  const [definitionLang, setDefinitionLang] = useState(initial?.definitionLang);
+  const [needAll, setNeedAll] = useState(initial?.answerRule === 'all');
+  const [strict, setStrict] = useState(initial?.grading === 'strict');
   const [saving, setSaving] = useState(false);
+  useDismiss(true, onClose);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -28,7 +36,11 @@ function SetEditorDialog({ initial, onClose, onSave }: Omit<SetEditorProps, 'ope
       await onSave({
         title,
         subject,
-        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        termLang,
+        definitionLang,
+        answerRule: needAll ? 'all' : 'any',
+        grading: strict ? 'strict' : 'lenient'
       });
       onClose();
     } finally {
@@ -59,6 +71,21 @@ function SetEditorDialog({ initial, onClose, onSave }: Omit<SetEditorProps, 'ope
             <span>Tags <em>comma separated</em></span>
             <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="vocabulary, exam" />
           </label>
+          <details className="study-settings">
+            <summary>Study settings</summary>
+            <div className="study-settings__languages">
+              <LanguageSelect label="Term language" value={termLang} onChange={setTermLang} />
+              <LanguageSelect label="Definition language" value={definitionLang} onChange={setDefinitionLang} />
+            </div>
+            <label className="check-row">
+              <input type="checkbox" checked={needAll} onChange={(event) => setNeedAll(event.target.checked)} />
+              <span>Ask for every answer when a card lists several, like “glad, happy”</span>
+            </label>
+            <label className="check-row">
+              <input type="checkbox" checked={strict} onChange={(event) => setStrict(event.target.checked)} />
+              <span>Strict spelling: typos and missing accents count as wrong</span>
+            </label>
+          </details>
           <div className="modal-card__actions">
             <button type="button" className="button button--ghost" onClick={onClose}>Cancel</button>
             <button type="submit" className="button button--primary" disabled={!title.trim() || saving}>

@@ -1,12 +1,18 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ClipboardCheck, RotateCcw, SlidersHorizontal, ThumbsUp, X } from 'lucide-react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { buildTest } from '../engine/questions';
 import { isAnswerCorrect } from '../lib/utils';
+import { SpeakButton } from '../components/SpeakButton';
+import { StarredOption } from '../components/StudyMenu';
+import { useBackHandler } from '../lib/backStack';
+import { useStudyCards } from '../lib/useStudyCards';
 import { useRecallStore } from '../store/useRecallStore';
 import type { CardProgress, QuestionKind, StudySession, TestQuestion } from '../types';
 
-const kindLabels: Record<QuestionKind, string> = {
+type TestKind = Exclude<QuestionKind, 'self'>;
+
+const kindLabels: Record<TestKind, string> = {
   choice: 'Multiple choice',
   typed: 'Written recall',
   'true-false': 'True / false'
@@ -15,20 +21,20 @@ const kindLabels: Record<QuestionKind, string> = {
 function answerIsCorrect(question: TestQuestion, answer: string | boolean | undefined): boolean {
   if (question.kind === 'true-false') return answer === question.expectedBoolean;
   if (typeof answer !== 'string') return false;
-  return question.kind === 'typed' ? isAnswerCorrect(answer, question.answer) : answer === question.answer;
+  return question.kind === 'typed' ? isAnswerCorrect(answer, question.answer, question.rules) : answer === question.answer;
 }
 
 export function TestPage() {
   const { setId = '' } = useParams();
-  const studySet = useRecallStore((state) => state.sets.find((item) => item.id === setId));
-  const storedCards = useRecallStore((state) => state.cards);
-  const cards = storedCards.filter((card) => card.setId === setId);
+  const navigate = useNavigate();
+  const { studySet, allCards, cards, starredCount, starredOnly, setStarredOnly } = useStudyCards(setId);
   const answerCard = useRecallStore((state) => state.answerCard);
   const recordSession = useRecallStore((state) => state.recordSession);
   const reviseAnswer = useRecallStore((state) => state.reviseAnswer);
   const updateSession = useRecallStore((state) => state.updateSession);
-  const [amount, setAmount] = useState(Math.min(10, cards.length));
-  const [kinds, setKinds] = useState<QuestionKind[]>(['choice', 'typed', 'true-false']);
+  const [wantedAmount, setAmount] = useState(10);
+  const amount = Math.min(wantedAmount, cards.length);
+  const [kinds, setKinds] = useState<TestKind[]>(['choice', 'typed', 'true-false']);
   const [reverse, setReverse] = useState(false);
   const [questions, setQuestions] = useState<TestQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, string | boolean>>({});
@@ -47,16 +53,22 @@ export function TestPage() {
     return { correct, weak, percentage: Math.round((correct.length / questions.length) * 100) };
   }, [answers, overridden, questions, submitted]);
 
+  const inProgress = Boolean(questions && !submitted);
+  useBackHandler(inProgress, () => {
+    const started = Object.values(answers).some((answer) => answer !== '');
+    if (!started || window.confirm('Leave this test? Your answers will be lost.')) navigate(`/sets/${setId}`, { replace: true });
+  });
+
   if (!studySet) return <Navigate to="/library" replace />;
   if (!cards.length) return <Navigate to={`/sets/${setId}`} replace />;
 
-  function toggleKind(kind: QuestionKind) {
+  function toggleKind(kind: TestKind) {
     setKinds((items) => items.includes(kind) ? (items.length === 1 ? items : items.filter((item) => item !== kind)) : [...items, kind]);
   }
 
   function startTest() {
     startedAt.current = Date.now();
-    setQuestions(buildTest(cards, amount, kinds, reverse));
+    setQuestions(buildTest(cards, amount, kinds, reverse, undefined, studySet, allCards));
     setAnswers({});
     setOverridden([]);
     setSubmitted(false);
@@ -119,13 +131,14 @@ export function TestPage() {
           <div className="setting-group setting-group--stack">
             <div><ClipboardCheck size={19} /><span><strong>Question types</strong><small>Choose at least one format</small></span></div>
             <div className="toggle-grid">
-              {(Object.keys(kindLabels) as QuestionKind[]).map((kind) => (
+              {(Object.keys(kindLabels) as TestKind[]).map((kind) => (
                 <button key={kind} className={`select-tile${kinds.includes(kind) ? ' is-selected' : ''}`} onClick={() => toggleKind(kind)}>
                   <span>{kinds.includes(kind) ? <Check size={15} /> : null}</span>{kindLabels[kind]}
                 </button>
               ))}
             </div>
           </div>
+          <div className="setting-group"><StarredOption count={starredCount} value={starredOnly} onChange={setStarredOnly} /></div>
           <label className="switch-row"><span><strong>Reverse direction</strong><small>Written questions normally ask for the term; reversing asks for definitions (and flips the other formats)</small></span><input type="checkbox" checked={reverse} onChange={(event) => setReverse(event.target.checked)} /></label>
           <button className="button button--accent button--full" onClick={startTest}>Start {amount}-question test <ArrowRight size={18} /></button>
         </section>
@@ -158,6 +171,7 @@ export function TestPage() {
               <div className="result-row" key={question.id}>
                 <X size={18} />
                 <div><strong>{question.prompt}</strong><span>Your answer: {String(answers[question.id] ?? 'No answer')}</span><em>Correct: {question.answer}</em></div>
+                <SpeakButton text={question.answer} lang={question.promptSide === 'term' ? studySet.definitionLang : studySet.termLang} />
                 {question.kind === 'typed' && typeof answers[question.id] === 'string' && String(answers[question.id]).trim() && (
                   <button className="button button--secondary result-row__override" onClick={() => void overrideQuestion(question)}><ThumbsUp size={15} /> I was right</button>
                 )}
@@ -181,12 +195,12 @@ export function TestPage() {
       <div className="test-question-list">
         {questions.map((question, index) => (
           <section key={question.id} className="test-question">
-            <div className="test-question__number"><span>{String(index + 1).padStart(2, '0')}</span><small>{kindLabels[question.kind]}</small></div>
+            <div className="test-question__number"><span>{String(index + 1).padStart(2, '0')}</span><small>{kindLabels[question.kind as TestKind]}</small></div>
             <h2>{question.prompt}</h2>
             {question.kind === 'choice' && (
               <div className="test-options">{question.options?.map((option) => <label key={option} className={answers[question.id] === option ? 'is-selected' : ''}><input type="radio" name={question.id} value={option} checked={answers[question.id] === option} onChange={() => setAnswers((items) => ({ ...items, [question.id]: option }))} /><span>{option}</span></label>)}</div>
             )}
-            {question.kind === 'typed' && <input className="test-written-input" value={(answers[question.id] as string) ?? ''} onChange={(event) => setAnswers((items) => ({ ...items, [question.id]: event.target.value }))} placeholder="Write your answer" autoComplete="off" />}
+            {question.kind === 'typed' && <input className="test-written-input" value={(answers[question.id] as string) ?? ''} onChange={(event) => setAnswers((items) => ({ ...items, [question.id]: event.target.value }))} placeholder={`Write the ${question.promptSide === 'term' ? 'definition' : 'term'}`} aria-label="Your answer" autoComplete="off" autoCapitalize="off" spellCheck={false} />}
             {question.kind === 'true-false' && (
               <div className="true-false-block"><p>{question.shownStatement}</p><div>{[true, false].map((value) => <button key={String(value)} className={answers[question.id] === value ? 'is-selected' : ''} onClick={() => setAnswers((items) => ({ ...items, [question.id]: value }))}>{value ? 'True' : 'False'}</button>)}</div></div>
             )}

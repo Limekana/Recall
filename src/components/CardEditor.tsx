@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { useDismiss } from '../lib/backStack';
 import type { Card } from '../types';
 
 export function CardEditor({ open, initial, onClose, onSave }: {
@@ -24,6 +25,7 @@ function CardEditorDialog({ initial, onClose, onSave }: {
   const [addedCount, setAddedCount] = useState(0);
   const termInput = useRef<HTMLTextAreaElement>(null);
   const addAnother = useRef(false);
+  useDismiss(true, onClose);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

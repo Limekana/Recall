@@ -2,7 +2,7 @@ import { BarChart3, BrainCircuit, CalendarDays, CheckCircle2, Clock3, Flame, Gri
 import { Link } from 'react-router-dom';
 import { MasteryBar } from '../components/MasteryBar';
 import { PageHeader } from '../components/PageHeader';
-import { getDueCards } from '../engine/learningEngine';
+import { cardsInActiveSets, getDueCards } from '../engine/learningEngine';
 import { formatRelativeDate } from '../lib/utils';
 import { useRecallStore } from '../store/useRecallStore';
 
@@ -13,7 +13,7 @@ const modeNames = {
   test: 'Test',
   match: 'Match',
   rapid: 'Rapid Fire',
-  blast: 'Block Blast'
+  blast: 'Block Blast', spell: 'Spell'
 };
 
 export function ProgressPage() {
@@ -23,8 +23,9 @@ export function ProgressPage() {
   const sessions = useRecallStore((state) => state.sessions);
   const states = Object.values(progress);
   const studied = states.filter((item) => item.timesSeen > 0);
-  const averageMastery = studied.length ? Math.round(studied.reduce((sum, item) => sum + item.mastery, 0) / studied.length) : 0;
-  const due = getDueCards(cards, progress).length;
+  // Unstudied cards count as 0, matching the per-set bars below.
+  const averageMastery = cards.length ? Math.round(states.reduce((sum, item) => sum + item.mastery, 0) / cards.length) : 0;
+  const due = getDueCards(cardsInActiveSets(cards, sets), progress).length;
   const correct = states.reduce((sum, item) => sum + item.correctCount, 0);
   const answers = states.reduce((sum, item) => sum + item.timesSeen, 0);
   const accuracy = answers ? Math.round((correct / answers) * 100) : 0;

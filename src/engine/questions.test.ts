@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_PROGRESS, orderForLearning } from './learningEngine';
-import { buildLearnQuestion, buildTest } from './questions';
+import { buildLearnQuestion, buildTest, buildOptions, buildQuestion, recallKind } from './questions';
 import type { Card } from '../types';
 
 const card = (id: string, term: string, definition: string, starred = false): Card => ({
@@ -37,6 +37,23 @@ describe('question direction', () => {
   });
 });
 
+describe('multiple choice options', () => {
+  it('moves the answer and changes the distractors between askings', () => {
+    const set = Array.from({ length: 12 }, (_, index) => card(`c${index}`, `t${index}`, `d${index}`));
+    const layouts = new Set<string>();
+    const positions = new Set<number>();
+    for (let timesSeen = 0; timesSeen < 40; timesSeen += 1) {
+      const question = buildLearnQuestion(set[0], set, { ...EMPTY_PROGRESS('c0'), timesSeen }, false);
+      if (question.kind !== 'choice') continue;
+      expect(question.options).toContain('d0');
+      layouts.add(question.options!.join());
+      positions.add(question.options!.indexOf('d0'));
+    }
+    expect(positions.size).toBe(4);
+    expect(layouts.size).toBeGreaterThan(10);
+  });
+});
+
 describe('learn order', () => {
   it('puts new, weak and difficult cards first, keeping set order on ties', () => {
     const set = [card('a', 'a', 'a'), card('b', 'b', 'b'), card('c', 'c', 'c', true), card('d', 'd', 'd')];
@@ -46,5 +63,28 @@ describe('learn order', () => {
       c: { ...EMPTY_PROGRESS('c'), mastery: 20 }
     };
     expect(orderForLearning(set, progress).map((item) => item.id)).toEqual(['d', 'c', 'b', 'a']);
+  });
+});
+
+describe('answers that are right for more than one card', () => {
+  const twins: Card[] = [['bank', 'riverside'], ['bank', 'money place'], ['cat', 'pet'], ['dog', 'barks']]
+    .map(([term, definition], index) => ({ id: `t${index}`, setId: 's', term, definition, starred: false, createdAt: index, updatedAt: index }));
+
+  it('never offers another right answer as a wrong option', () => {
+    for (let seed = 0; seed < 30; seed += 1) expect(buildOptions(twins[0], twins, false, `${seed}`)).not.toContain('money place');
+  });
+
+  it('accepts either answer when typed', () => {
+    const question = buildQuestion({ id: 'q', card: twins[0], cards: twins, kind: 'typed', reverse: true });
+    expect(question.prompt).toBe('bank');
+    expect(question.rules?.alsoAccepted).toEqual(['money place']);
+  });
+});
+
+describe('recallKind', () => {
+  it('uses self-grading for answers too long to type', () => {
+    const card: Card = { id: 'x', setId: 's', term: 'short', definition: 'a definition that goes on for far more than eight words in total', starred: false, createdAt: 0, updatedAt: 0 };
+    expect(recallKind(card, false)).toBe('typed');
+    expect(recallKind(card, true)).toBe('self');
   });
 });

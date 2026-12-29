@@ -7,13 +7,16 @@ Recall is a local-first flashcard study app for Android and the web. It focuses 
 - Create, edit, duplicate, archive, and delete study sets
 - Add cards manually or import tab-, comma-, semicolon-, and newline-separated text
 - Flashcards with keyboard, touch, reverse-direction, and shuffle controls
-- Deterministic Learn mode that shifts from recognition to typed recall as mastery grows
+- Learn mode in short rounds: a card is recognised first, then has to be recalled before it is done; unfinished sessions resume
+- Spell mode and read-aloud buttons that use the device's own voices
+- A starred-only option in every study mode
+- Per-set study settings: language of each side, one or all of several answers, strict spelling
 - Due-card Review mode with explainable intervals
 - Configurable tests with multiple choice, written recall, and true/false questions
 - Match and Block Blast games with locally stored results
 - Local progress and session history using IndexedDB via Dexie
 - Optional private-key sync between Android and the web
-- Explicit conflict resolution when two devices change the same library
+- Automatic record-level merging when two devices change the same library
 - Installable offline PWA and a Capacitor Android project
 - Unit tests for scheduling, mastery, due-card selection, importing, and answer comparison
 
@@ -45,7 +48,7 @@ RECALL_SYNC_KEY_SHA256
 
 `RECALL_SYNC_KEY_SHA256` is the lowercase SHA-256 hex digest of a randomly generated, high-entropy personal key. Never use a `VITE_` prefix for it or commit the key. Enter the original key on each device's Sync page. Android calls `https://recall.limecore.dev/api/sync`; the website calls its same-origin endpoint. To test the server locally, run `vercel dev` with development credentials configured.
 
-Sync stores one versioned snapshot in private Blob storage behind a key-protected Vercel Function. Every write carries the last known cloud revision and uses a conditional ETag write. If the cloud and device both changed, Recall pauses and asks which complete library to keep; it never silently merges or overwrites divergent copies. The prior Supabase migration in `supabase/migrations/` is historical and is not used by the current app; do not remove its old cloud copy until the new sync is verified on both devices.
+Sync stores one versioned snapshot in private Blob storage behind a key-protected Vercel Function. Every write carries the last known cloud revision and uses a conditional ETag write. If the cloud and device both changed, Recall merges them record by record: the newest edit of each set and card wins, the most recent study result of each card wins, sessions are combined, and deletions carry over. The prior Supabase migration in `supabase/migrations/` is historical and is not used by the current app; do not remove its old cloud copy until the new sync is verified on both devices.
 
 ## Run on Android
 
@@ -74,14 +77,18 @@ React UI → pure study engine → RecallRepository → Dexie / IndexedDB
 
 The v1 algorithm is deliberately simple and testable, not presented as scientifically optimal:
 
-- Multiple choice and true/false correct answers add less mastery than typed recall.
+- Typed recall adds the most mastery, self-graded recall less, and multiple choice and true/false the least.
 - Correct streaks add a small capped bonus.
+- Review intervals grow at most 2.5× the time that really passed since the last answer, so cramming a card still brings it back the next day.
 - Wrong answers reduce mastery, clear the streak, and schedule a near-term review.
-- Low-mastery cards mostly use multiple choice; high-mastery cards mostly require typed recall.
-- The question format decision is deterministic for a given card and attempt count.
+- Learn (`src/engine/learnSession.ts`) asks rounds of 7. A card below 35 mastery starts with multiple choice, and only a typed or self-graded answer finishes it. Missed cards open the next round.
+- Review and Block Blast pick the format from mastery: low-mastery cards mostly use multiple choice, high-mastery cards mostly recall. The choice is deterministic for a given card and attempt count.
+- Answers longer than 60 characters or 8 words are self-graded instead of typed.
 
 The engine can later be replaced with FSRS without changing the UI or storage boundary.
 
 ## Privacy and offline behavior
 
-All sets, cards, progress, and session history remain in the browser or app WebView database. Recall has no analytics. Network requests occur only when a user opts into sync, and disconnecting does not delete local study data. The personal key is saved on each connected device; its hash, not the key, is stored in the server configuration. Vercel hosts the private cloud copy; this is not end-to-end encrypted storage.
+All sets, cards, progress, and session history remain in the browser or app WebView database. Recall has no analytics. Recall itself makes network requests only when a user opts into sync, and disconnecting does not delete local study data. The personal key is saved on each connected device; its hash, not the key, is stored in the server configuration. Vercel hosts the private cloud copy; this is not end-to-end encrypted storage.
+
+Reading aloud uses the browser's or Android's speech engine. Recall prefers voices installed on the device, but if a browser has only online voices, the text goes to that browser's speech service.
