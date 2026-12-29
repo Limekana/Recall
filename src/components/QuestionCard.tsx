@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Eye, ThumbsUp, X } from 'lucide-react';
+import { ArrowRight, Check, ThumbsUp, X } from 'lucide-react';
 import { gradeAnswer, normalizeAnswer } from '../lib/utils';
 import { speak } from '../lib/speech';
 import { useStudyOptions } from '../store/useStudyOptions';
 import type { StudySet, TestQuestion } from '../types';
 import { SpeakButton } from './SpeakButton';
+import { textSize } from './textSize';
 
 interface Result {
   correct: boolean;
@@ -20,9 +21,11 @@ const sideName = (question: TestQuestion) => (question.promptSide === 'term' ? '
  * One Learn or Review question, from prompt to feedback. Mount it with a fresh `key` per question.
  * Keys: 1–4 pick an option, Space shows a self-graded answer, 1/2 or ←/→ grade it, Enter continues.
  */
-export function QuestionCard({ question, studySet, onAnswer, onOverride, onNext }: {
+export function QuestionCard({ question, studySet, note, onAnswer, onOverride, onNext }: {
   question: TestQuestion;
   studySet?: StudySet;
+  /** Shown with the feedback: when this card comes back. */
+  note?: string;
   onAnswer: (correct: boolean) => void;
   onOverride: () => void;
   onNext: () => void;
@@ -41,8 +44,12 @@ export function QuestionCard({ question, studySet, onAnswer, onOverride, onNext 
   const answerLang = question.promptSide === 'term' ? studySet?.definitionLang : studySet?.termLang;
   const mustRetype = Boolean(result && !result.correct && question.kind === 'typed' && retypeOn);
 
-  // Also moves focus off the toolbar, where Space would press the last-used button again.
-  useEffect(() => { (typedInput.current ?? revealButton.current)?.focus(); }, []);
+  // Long questions scroll on a phone; each one has to start at its prompt.
+  // Focusing also moves off the toolbar, where Space would press the last-used button again.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    (typedInput.current ?? revealButton.current)?.focus();
+  }, []);
   useEffect(() => { if (mustRetype) retypeInput.current?.focus(); }, [mustRetype]);
   useEffect(() => { if (autoSpeak) void speak(question.prompt, promptLang); }, [autoSpeak, promptLang, question.prompt]);
 
@@ -112,72 +119,75 @@ export function QuestionCard({ question, studySet, onAnswer, onOverride, onNext 
   }
 
   const showsAnswer = Boolean(result && (!result.correct || (result.given && normalizeAnswer(result.given) !== normalizeAnswer(question.answer))));
-  const eyebrow = question.kind === 'choice' ? 'Choose the answer' : question.kind === 'self' ? `Recall the ${sideName(question)}` : `Type the ${sideName(question)}`;
+  const label = question.kind === 'choice' ? 'Choose the answer' : question.kind === 'self' ? `Recall the ${sideName(question)}` : `Type the ${sideName(question)}`;
 
   return (
-    <section className={`learn-stage learn-stage--${question.kind}`}>
-      <div className="learn-prompt">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1>{question.prompt}</h1>
-        <SpeakButton text={question.prompt} lang={promptLang} />
+    <section className="study-stage">
+      <div className="study-prompt">
+        <div className="study-prompt__label"><p className="eyebrow">{label}</p><SpeakButton text={question.prompt} lang={promptLang} /></div>
+        <h2 className={textSize(question.prompt)}>{question.prompt}</h2>
       </div>
 
       {question.kind === 'choice' && (
         <div className="answer-grid">
           {question.options?.map((option, index) => (
             <button key={option} className={`answer-option${!result ? '' : option === question.answer ? ' is-correct' : option === result.given ? ' is-wrong' : ''}`} disabled={Boolean(result)} onClick={() => choose(option)}>
-              <span>{index + 1}</span>{option}
+              <span className="answer-option__key" aria-hidden="true">{index + 1}</span>
+              <span className="answer-option__text">{option}</span>
             </button>
           ))}
         </div>
       )}
 
-      {question.kind === 'typed' && (
+      {/* After a miss the feedback repeats what was written, so the field makes room for it. */}
+      {question.kind === 'typed' && (!result || result.correct) && (
         <form className="typed-answer" onSubmit={submitTyped}>
-          <input ref={typedInput} value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="Type what you remember" aria-label="Your answer" disabled={Boolean(result)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          <input ref={typedInput} value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="Type your answer" aria-label="Your answer" disabled={Boolean(result)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
           {!result && <button className="button button--primary" disabled={!typed.trim()}>Check answer</button>}
         </form>
       )}
 
       {question.kind === 'self' && (
-        <div className="self-answer">
-          {revealed ? (
-            <>
-              <div className="self-answer__text"><p>{question.answer}</p><SpeakButton text={question.answer} lang={answerLang} /></div>
-              <div className="self-answer__actions">
-                <button className="button button--secondary" onClick={() => gradeSelf(false)}><X size={17} /> Didn’t know</button>
-                <button className="button button--primary" onClick={() => gradeSelf(true)}><Check size={17} /> Knew it</button>
-              </div>
-            </>
-          ) : <button ref={revealButton} className="button button--primary" onClick={() => setRevealed(true)}><Eye size={17} /> Show answer</button>}
-        </div>
+        <>
+          {revealed && <div className="self-answer" role="status"><p className={textSize(question.answer)}>{question.answer}</p><SpeakButton text={question.answer} lang={answerLang} /></div>}
+          <div className="recall-controls">
+            {revealed ? (
+              <>
+                <button className="recall-button recall-button--again" onClick={() => gradeSelf(false)}><X size={19} /><span>Didn’t know</span></button>
+                <button className="recall-button recall-button--know" onClick={() => gradeSelf(true)}><Check size={19} /><span>Knew it</span></button>
+              </>
+            ) : <button ref={revealButton} className="button button--accent" onClick={() => setRevealed(true)}>Show answer</button>}
+          </div>
+        </>
       )}
 
       {!result && question.kind !== 'self' && <button type="button" className="text-link dont-know" onClick={() => finish({ correct: false, gaveUp: true })}>Don’t know</button>}
 
       {result && question.kind !== 'self' && (
-        <div className={`answer-feedback${result.correct ? ' is-correct' : ' is-wrong'}`} role="status">
-          <div>{result.correct ? <Check size={22} /> : <X size={22} />}</div>
-          <div>
+        <div className={`answer-feedback${result.correct ? ' is-correct' : ' is-wrong'}`} role="alert">
+          <div className="answer-feedback__icon">{result.correct ? <Check size={20} /> : <X size={20} />}</div>
+          <div className="answer-feedback__text">
             <strong>{result.overridden ? 'Counted as correct' : result.typo ? 'Correct, but check the spelling' : result.correct ? 'Correct' : result.gaveUp ? 'Here’s the answer' : 'Not quite'}</strong>
             {question.kind === 'typed' && result.given && showsAnswer && <span>You wrote: {result.given}</span>}
-            {showsAnswer && <span>Answer: {question.answer}</span>}
+            {showsAnswer && question.kind === 'typed' && <span>Answer: <b>{question.answer}</b></span>}
+            {/* The right option is already marked in green. */}
+            {!result.correct && question.kind === 'choice' ? <span>The answer is <b>{(question.options?.indexOf(question.answer) ?? 0) + 1}</b>. {note}</span> : note && <span>{note}</span>}
           </div>
           <div className="answer-feedback__actions">
-            <SpeakButton text={question.answer} lang={answerLang} />
+            <SpeakButton text={question.answer} lang={answerLang} className="icon-button--bordered" />
             {!result.correct && question.kind === 'typed' && !result.gaveUp && (
-              <button className="button button--secondary" onClick={override}><ThumbsUp size={16} /> I was right</button>
+              <button className="button button--secondary" onClick={override}><ThumbsUp size={17} /> I was right</button>
             )}
-            <button className={`button button--${mustRetype ? 'secondary' : 'primary'}`} onClick={onNext}>{mustRetype ? 'Skip' : 'Continue'} <ArrowRight size={17} /></button>
+            <button className={`button button--${mustRetype ? 'secondary' : 'primary'}`} onClick={onNext}>{mustRetype ? 'Skip' : <>Continue <ArrowRight size={18} /></>}</button>
           </div>
         </div>
       )}
 
       {mustRetype && (
         <form className="typed-answer typed-answer--retype" onSubmit={submitRetype}>
-          <input ref={retypeInput} value={retyped} onChange={(event) => { setRetyped(event.target.value); setRetypeMissed(false); }} placeholder="Type the right answer to continue" aria-label="Type the right answer" aria-invalid={retypeMissed} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          <input ref={retypeInput} value={retyped} onChange={(event) => { setRetyped(event.target.value); setRetypeMissed(false); }} placeholder="Type the right answer" aria-label="Type the right answer" aria-invalid={retypeMissed} aria-describedby={retypeMissed ? 'retype-hint' : undefined} autoComplete="off" autoCapitalize="off" spellCheck={false} />
           <button className="button button--primary" disabled={!retyped.trim()}>Continue</button>
-          {retypeMissed && <p className="retype-hint" role="alert">That doesn’t match yet. The answer is shown above.</p>}
+          {retypeMissed && <p className="retype-hint" id="retype-hint" role="alert">That doesn’t match yet. The answer is shown above.</p>}
         </form>
       )}
     </section>

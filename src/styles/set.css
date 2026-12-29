@@ -1,0 +1,92 @@
+.page-top { display: flex; min-height: var(--tap); align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+
+.set-hero h1 { max-width: 22ch; }
+.set-hero h1.is-long { max-width: 30ch; font-size: clamp(1.875rem, 1.4rem + 1.9vw, 2.875rem); }
+.set-hero__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: var(--space-4); color: var(--muted); font-size: var(--text-small); }
+.set-hero__facts strong { color: var(--paper); font-weight: 640; }
+.set-hero__facts .is-due strong { color: var(--signal); }
+.set-hero__mastery { width: min(420px, 100%); margin-top: var(--space-4); }
+
+/* Learn leads; the smaller modes share the second row. Without a voice there is no Spell, so three. */
+.mode-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-3); }
+.mode-card {
+  display: flex;
+  min-height: 84px;
+  grid-column: span 2;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color 150ms ease, background 150ms ease;
+}
+@media (hover: hover) {
+  .mode-card:hover { border-color: var(--line-strong); background: var(--raised); }
+}
+.mode-card > svg { flex: none; color: var(--muted); }
+.mode-card > svg:last-child { margin-left: auto; color: var(--faint); }
+.mode-card h3 { font-size: 1.25rem; }
+.mode-card p { margin-top: 2px; color: var(--muted); font-size: var(--text-small); line-height: 1.4; }
+.mode-grid--even { grid-template-columns: repeat(4, 1fr); }
+.mode-grid--even .mode-card { grid-column: span 1; }
+.mode-grid--even .mode-card--main { grid-column: span 2; }
+.mode-card--main { grid-column: span 3; min-height: 104px; }
+.mode-card--main h3 { font-size: 1.625rem; }
+.mode-card--featured { border-color: var(--signal-line); background: var(--signal-soft); }
+@media (hover: hover) {
+  .mode-card--featured:hover { border-color: var(--signal); background: rgba(234, 255, 98, 0.15); }
+}
+.mode-card--featured > svg,
+.mode-card--featured > svg:last-child { color: var(--signal); }
+
+.search-field--cards { max-width: 400px; margin-bottom: var(--space-3); }
+.card-list { border-top: 1px solid var(--line); }
+.card-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 150px 44px 44px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.card-row .mastery { margin-inline: var(--space-3); }
+.star-button { display: grid; width: var(--tap); height: var(--tap); place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); cursor: pointer; color: var(--faint); background: transparent; }
+@media (hover: hover) {
+  .star-button:hover { color: var(--paper); background: var(--raised); }
+}
+.star-button.is-starred { color: var(--amber); }
+.card-row__content { display: grid; gap: 3px; padding: var(--space-2) var(--space-1); border: 0; border-radius: var(--radius-sm); cursor: pointer; background: transparent; text-align: left; }
+.card-row__content strong { font-family: var(--serif); font-size: 1.1875rem; font-weight: 560; line-height: 1.25; overflow-wrap: anywhere; }
+.card-row__content span { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: var(--text-small); line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+
+@media (max-width: 1040px) {
+  .mode-grid--even .mode-card.mode-card { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .page-top { margin-bottom: var(--space-2); }
+  .mode-grid { grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  /* An even number of modes fills two columns, so Learn needs no row of its own. */
+  .mode-card { min-height: 56px; grid-column: auto; gap: 10px; padding: 10px 14px; border-radius: 14px; }
+  .mode-grid.mode-grid--even { grid-template-columns: 1fr 1fr; }
+  .mode-grid--even .mode-card.mode-card { min-height: 60px; grid-column: auto; padding-inline: 14px; }
+  .mode-card h3 { font-size: 1.125rem; }
+  .mode-card p,
+  .mode-card > svg:last-child { display: none; }
+  .mode-card--featured { grid-column: 1 / -1; min-height: 76px; padding-inline: 16px; }
+  .mode-card--featured h3 { font-size: 1.375rem; }
+  .mode-card--featured p,
+  .mode-card--featured > svg:last-child { display: block; }
+  .mode-grid--even .mode-card--featured h3 { font-size: 1.125rem; }
+  .mode-grid--even .mode-card--featured p,
+  .mode-grid--even .mode-card--featured > svg:last-child { display: none; }
+  .search-field--cards { max-width: none; }
+  .card-row { grid-template-columns: 40px minmax(0, 1fr) 44px; align-items: start; gap: 0 var(--space-1); }
+  .card-row__content span { -webkit-line-clamp: 3; }
+  /* One line: a short bar, then its label */
+  .card-row .mastery { display: flex; grid-column: 2; grid-row: 2; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 10px; margin: 0 var(--space-1) var(--space-2); }
+  .card-row .mastery__meta { justify-content: flex-start; margin: 0; }
+  .card-row .mastery__track { width: 56px; }
+  .card-row .star-button { margin-left: -10px; }
+  .card-row .icon-button--danger { display: none; }
+}

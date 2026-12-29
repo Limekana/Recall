@@ -1,0 +1,163 @@
+.app-shell { min-height: 100vh; }
+
+.side-rail {
+  position: fixed;
+  z-index: 20;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: var(--rail);
+  flex-direction: column;
+  padding: max(28px, var(--safe-top)) 20px 24px max(20px, var(--safe-left));
+  border-right: 1px solid var(--line);
+  background: rgba(11, 13, 12, 0.82);
+}
+.side-rail nav { display: grid; gap: var(--space-1); }
+
+.wordmark {
+  display: flex;
+  min-height: var(--tap);
+  align-items: center;
+  gap: var(--space-3);
+  margin: -4px var(--space-2) 40px;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 620;
+  letter-spacing: -0.04em;
+}
+.brand-mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px 10px 10px 3px;
+  color: var(--ink);
+  background: var(--signal);
+}
+.recall-mark { display: block; width: 100%; height: 100%; overflow: visible; }
+.recall-mark__spark { fill: var(--coral); }
+.brand-mark .recall-mark { width: 28px; height: 28px; }
+.brand-mark--large { width: 72px; height: 72px; border-radius: 20px 20px 20px 6px; }
+.brand-mark--large .recall-mark { width: 55px; height: 55px; }
+
+.nav-link {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 560;
+  transition: color 160ms ease, background 160ms ease;
+}
+@media (hover: hover) {
+  .nav-link:hover { color: var(--paper); background: var(--surface); }
+}
+.nav-link.is-active { color: var(--signal); background: var(--signal-soft); }
+
+.nav-alert {
+  position: absolute;
+  top: 8px;
+  left: 26px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.local-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: auto 10px 0;
+  color: var(--faint);
+  font-size: var(--text-label);
+}
+.local-note span { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+.app-content { min-height: 100vh; margin-left: var(--rail); }
+.bottom-nav { display: none; }
+
+.page {
+  width: min(1140px, 100%);
+  margin: 0 auto;
+  padding: 52px clamp(28px, 4.5vw, 64px) 88px;
+  animation: page-in 360ms var(--ease) both;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+.page-header__description {
+  max-width: 58ch;
+  margin-top: var(--space-3);
+  color: var(--muted);
+}
+
+.section { margin-top: var(--space-7); }
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.section-heading h2 span { color: var(--faint); }
+
+/* Study screens take the whole window, without navigation */
+.app-shell--focus .side-rail,
+.app-shell--focus .bottom-nav { display: none; }
+.app-shell--focus .app-content { margin-left: 0; }
+/* A running review is a study screen on a normal route */
+.app-shell:has(.focus-page) .side-rail,
+.app-shell:has(.focus-page) .bottom-nav { display: none; }
+.app-shell:has(.focus-page) .app-content { margin-left: 0; }
+
+@media (max-width: 760px) {
+  .side-rail { display: none; }
+  .app-content { margin-left: 0; }
+  .page { margin-bottom: calc(var(--nav) + var(--safe-bottom)); }
+  .app-shell--focus .page { margin-bottom: 0; }
+  .page {
+    padding: max(24px, calc(var(--safe-top) + 12px)) max(16px, var(--safe-right)) 32px max(16px, var(--safe-left));
+  }
+  .page-header { margin-bottom: var(--space-5); }
+  .section { margin-top: 36px; }
+
+  .bottom-nav {
+    position: fixed;
+    z-index: 50;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    min-height: calc(var(--nav) + var(--safe-bottom));
+    grid-template-columns: repeat(5, 1fr);
+    align-items: start;
+    padding: 6px max(6px, var(--safe-right)) var(--safe-bottom) max(6px, var(--safe-left));
+    border-top: 1px solid var(--line);
+    background: var(--sunken);
+  }
+  .bottom-nav__link {
+    position: relative;
+    display: flex;
+    min-height: 56px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 560;
+  }
+  .bottom-nav__link.is-active { color: var(--signal); background: var(--signal-soft); }
+  .bottom-nav__link .nav-alert { top: 6px; left: calc(50% + 6px); }
+}

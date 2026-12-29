@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Turtle, Volume2, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { LanguageSelect } from '../../components/LanguageSelect';
+import { SessionHeader, SessionProgress } from '../../components/SessionHeader';
 import { StudyMenu } from '../../components/StudyMenu';
 import { hasVoice, speak, stopSpeaking } from '../../lib/speech';
 import { useStudyCards } from '../../lib/useStudyCards';
@@ -109,52 +109,52 @@ export function SpellSession({ studySet }: { studySet: StudySet }) {
   }
 
   if (complete) {
+    const missed = new Set(weakIds).size;
     return (
-      <SessionComplete setId={setId} correct={correctCount} answered={queue.length} title="Every word spelled." onAgain={restart}>
-        {weakIds.length ? `${new Set(weakIds).size} took more than one try.` : 'All right on the first try.'}
+      <SessionComplete setId={setId} mode="Spell" correct={correctCount} answered={queue.length} onAgain={restart}>
+        {missed ? `You spelled every term. ${missed} took more than one try.` : 'You spelled every term on the first try.'}
       </SessionComplete>
     );
   }
 
   return (
-    <div className="focus-page study-session">
-      <header className="session-header">
-        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered" aria-label="Exit session"><X /></Link>
-        <div className="session-header__title"><span>Spell</span><strong>{studySet.title}</strong></div>
+    <div className="focus-page">
+      <SessionHeader mode="Spell" title={studySet.title} exit={`/sets/${setId}`} exitLabel="Exit session">
         <div className="session-tools"><StudyMenu starred={{ count: starredCount, value: starredOnly, onChange: setStarredOnly }} /></div>
-      </header>
-      <div className="session-progress"><span style={{ width: `${Math.round((position / queue.length) * 100)}%` }} /></div>
-      <p className="session-counter">{position + 1} / {queue.length}</p>
+      </SessionHeader>
+      <SessionProgress value={position / queue.length} label={`${position + 1} of ${queue.length}`} />
 
       {!ready ? (
-        <section className="learn-stage spell-setup">
-          <h1>{!lang ? 'Which language are the terms in?' : !voice || voice.lang !== lang ? 'Looking for a voice' : 'No voice for this language here'}</h1>
-          <p>{lang && voice?.lang === lang ? 'Install one in your device’s text-to-speech settings, or pick another language.' : 'Spell reads each term aloud, so it needs the right voice.'}</p>
-          <LanguageSelect label="Term language" value={lang} onChange={(value) => void updateSet(setId, { ...studySet, termLang: value })} />
+        <section className="study-stage">
+          <div className="study-prompt">
+            <h2 className="is-medium">{!lang ? 'Which language are the terms in?' : !voice || voice.lang !== lang ? 'Looking for a voice' : 'No voice for this language here'}</h2>
+            <p>{lang && voice?.lang === lang ? 'Install one in your device’s text-to-speech settings, or pick another language.' : 'Spell reads each term aloud, so it needs the right voice.'}</p>
+            <LanguageSelect label="Term language" value={lang} onChange={(value) => void updateSet(setId, { ...studySet, termLang: value })} />
+          </div>
         </section>
       ) : card && (
-        <section className="learn-stage spell-stage">
-          <div className="learn-prompt">
+        <section className="study-stage">
+          <div className="study-prompt">
             <p className="eyebrow">Type what you hear</p>
             <div className="button-row button-row--center">
-              <button type="button" className="button button--primary" onClick={() => void speak(card.term, lang)}><Volume2 size={18} /> Play again</button>
+              <button type="button" className="button button--secondary" onClick={() => void speak(card.term, lang)}><Volume2 size={18} /> Play again</button>
               <button type="button" className="button button--secondary" onClick={() => void speak(card.term, lang, 0.6)}><Turtle size={18} /> Slower</button>
             </div>
-            {hint ? <p className="spell-hint">{card.definition}</p> : <button type="button" className="text-link" onClick={() => setHint(true)}>Show the definition</button>}
+            {hint ? <p>{card.definition}</p> : <button type="button" className="text-link" onClick={() => setHint(true)}>Show the definition</button>}
           </div>
           <form className="typed-answer" onSubmit={submit}>
             <input key={position} ref={input} autoFocus value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="Spell it" aria-label="Your spelling" disabled={Boolean(result)} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
             {!result && <button className="button button--primary" disabled={!typed.trim()}>Check spelling</button>}
           </form>
           {result && (
-            <div className={`answer-feedback${result.correct ? ' is-correct' : ' is-wrong'}`} role="status">
-              <div>{result.correct ? <Check size={22} /> : <X size={22} />}</div>
-              <div>
+            <div className={`answer-feedback${result.correct ? ' is-correct' : ' is-wrong'}`} role="alert">
+              <div className="answer-feedback__icon">{result.correct ? <Check size={20} /> : <X size={20} />}</div>
+              <div className="answer-feedback__text">
                 <strong>{result.correct ? 'Correct' : 'Not quite'}</strong>
-                {!result.correct && <span>You wrote: {result.given}</span>}
-                <span className="spelling" aria-label={card.term}>{spellingDiff(result.given, card.term).map(({ letter, ok }, index) => <span key={index} aria-hidden="true" className={ok || result.correct ? '' : 'is-missed'}>{letter}</span>)}</span>
+                <span className="spelling" role="img" aria-label={card.term}>{spellingDiff(result.given, card.term).map(({ letter, ok }, index) => <b key={index} className={ok || result.correct ? undefined : 'is-missed'}>{letter}</b>)}</span>
+                {!result.correct && <span>This word comes back at the end.</span>}
               </div>
-              <div className="answer-feedback__actions"><button className="button button--primary" onClick={next}>Continue <ArrowRight size={17} /></button></div>
+              <div className="answer-feedback__actions"><button className="button button--primary" onClick={next}>Continue <ArrowRight size={18} /></button></div>
             </div>
           )}
         </section>

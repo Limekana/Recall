@@ -1,4 +1,4 @@
-import { BarChart3, BrainCircuit, CalendarDays, CheckCircle2, Clock3, Flame, Grid3X3, Layers3 } from 'lucide-react';
+import { BookOpen, BrainCircuit, ClipboardCheck, Flame, Gamepad2, Grid3X3, RefreshCw, Volume2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { MasteryBar } from '../components/MasteryBar';
 import { PageHeader } from '../components/PageHeader';
@@ -13,7 +13,19 @@ const modeNames = {
   test: 'Test',
   match: 'Match',
   rapid: 'Rapid Fire',
-  blast: 'Block Blast', spell: 'Spell'
+  blast: 'Block Blast',
+  spell: 'Spell'
+};
+
+const modeIcons = {
+  flashcards: BookOpen,
+  learn: BrainCircuit,
+  review: RefreshCw,
+  test: ClipboardCheck,
+  match: Gamepad2,
+  rapid: Flame,
+  blast: Grid3X3,
+  spell: Volume2
 };
 
 export function ProgressPage() {
@@ -33,62 +45,76 @@ export function ProgressPage() {
   const building = states.filter((item) => item.mastery >= 55 && item.mastery < 85).length;
   const learning = states.filter((item) => item.mastery > 0 && item.mastery < 55).length;
   const fresh = Math.max(0, cards.length - strong - building - learning);
+  const activeSets = sets.filter((item) => !item.archived);
+  const groups = [
+    { tone: 'strong', label: 'Strong', count: strong },
+    { tone: 'building', label: 'Building', count: building },
+    { tone: 'learning', label: 'Learning', count: learning },
+    { tone: 'new', label: 'New', count: fresh }
+  ];
 
   return (
-    <div className="page progress-page">
-      <PageHeader eyebrow="Your progress" title="Memory, made visible." description="Every score comes directly from your answers—nothing hidden, nothing guessed." />
+    <div className="page">
+      <PageHeader title="Progress" description="A card’s score goes up when you get it right and down when you miss it." />
 
-      <section className="progress-overview">
+      <section className="progress-overview" aria-label="Overview">
         <div className="mastery-dial" style={{ '--mastery': `${averageMastery * 3.6}deg` } as React.CSSProperties}>
           <span><strong>{averageMastery}%</strong><small>overall mastery</small></span>
         </div>
-        <div className="progress-metrics">
-          <div><BrainCircuit /><span><strong>{studied.length}</strong><small>cards studied</small></span></div>
-          <div><CheckCircle2 /><span><strong>{accuracy}%</strong><small>answer accuracy</small></span></div>
-          <div><Clock3 /><span><strong>{due}</strong><small>due now</small></span></div>
-          <div><CalendarDays /><span><strong>{sessions.length}</strong><small>sessions logged</small></span></div>
-        </div>
+        <dl className="progress-metrics">
+          <div><dt>{studied.length === 1 ? 'card' : 'cards'} studied</dt><dd>{studied.length}</dd></div>
+          <div><dt>answers correct</dt><dd>{accuracy}%</dd></div>
+          <div><dt>due now</dt><dd>{due}</dd></div>
+          <div><dt>{sessions.length === 1 ? 'session' : 'sessions'}</dt><dd>{sessions.length}</dd></div>
+        </dl>
       </section>
 
-      <section className="mastery-breakdown">
-        <div className="section-heading"><div><p className="eyebrow">Mastery map</p><h2>Where your cards stand</h2></div></div>
-        <div className="distribution-bar" aria-label="Mastery distribution">
-          {cards.length > 0 && <>
-            <span className="is-strong" style={{ flex: strong }} /><span className="is-building" style={{ flex: building }} /><span className="is-learning" style={{ flex: learning }} /><span className="is-new" style={{ flex: fresh }} />
-          </>}
+      <section className="section">
+        <div className="section-heading"><h2>Where your cards stand</h2></div>
+        <div className="distribution-bar" aria-hidden="true">
+          {groups.filter((group) => group.count > 0).map((group) => <span key={group.tone} className={`is-${group.tone}`} style={{ flex: group.count }} />)}
         </div>
-        <div className="distribution-legend">
-          <span><i className="is-strong" /> Strong <strong>{strong}</strong></span>
-          <span><i className="is-building" /> Building <strong>{building}</strong></span>
-          <span><i className="is-learning" /> Learning <strong>{learning}</strong></span>
-          <span><i className="is-new" /> New <strong>{fresh}</strong></span>
-        </div>
+        <ul className="distribution-legend">
+          {groups.map((group) => <li key={group.tone}><i className={`is-${group.tone}`} /> {group.label} <strong>{group.count}</strong></li>)}
+        </ul>
       </section>
 
       <div className="progress-columns">
-        <section className="set-progress-list">
-          <div className="section-heading"><div><p className="eyebrow">By set</p><h2>Library strength</h2></div></div>
-          {sets.filter((item) => !item.archived).map((studySet) => {
+        <section className="section">
+          <div className="section-heading"><h2>By set</h2></div>
+          {activeSets.map((studySet) => {
             const setCards = cards.filter((card) => card.setId === studySet.id);
             const mastery = setCards.length ? Math.round(setCards.reduce((sum, card) => sum + (progress[card.id]?.mastery ?? 0), 0) / setCards.length) : 0;
-            return <Link to={`/sets/${studySet.id}`} key={studySet.id} className="set-progress-row"><div><Layers3 size={18} /><span><strong>{studySet.title}</strong><small>{setCards.length} cards</small></span></div><MasteryBar value={mastery} compact /></Link>;
+            return (
+              <Link to={`/sets/${studySet.id}`} key={studySet.id} className="set-progress-row">
+                <div><strong>{studySet.title}</strong><small>{setCards.length} {setCards.length === 1 ? 'card' : 'cards'}</small></div>
+                <MasteryBar value={mastery} />
+              </Link>
+            );
           })}
-          {!sets.length && <div className="empty-inline"><BarChart3 /><p>Your set progress will appear here.</p></div>}
+          {!activeSets.length && <p className="empty-inline">Your sets show up here.</p>}
         </section>
 
-        <section className="session-history">
-          <div className="section-heading"><div><p className="eyebrow">Recent activity</p><h2>Session history</h2></div></div>
+        <section className="section">
+          <div className="section-heading"><h2>Recent sessions</h2></div>
           {sessions.slice().sort((a, b) => b.finishedAt - a.finishedAt).slice(0, 8).map((session) => {
             const studySet = sets.find((item) => item.id === session.setId);
-            const SessionIcon = session.mode === 'rapid' ? Flame : session.mode === 'blast' ? Grid3X3 : CheckCircle2;
+            const SessionIcon = modeIcons[session.mode];
             const result = session.mode === 'match'
               ? `${session.metadata?.seconds ?? '—'}s`
               : session.mode === 'blast'
                 ? Number(session.metadata?.score ?? 0).toLocaleString()
                 : session.total ? `${Math.round((session.score / session.total) * 100)}%` : '—';
-            return <div className="session-row" key={session.id}><div className={`session-row__icon session-row__icon--${session.mode}`}><SessionIcon size={17} /></div><div><strong>{modeNames[session.mode]}</strong><span>{studySet?.title ?? 'Mixed review'} · {formatRelativeDate(session.finishedAt)}</span></div><em>{result}</em></div>;
+            const from = studySet?.title ?? (session.mode === 'review' ? 'Mixed sets' : 'Deleted set');
+            return (
+              <div className="session-row" key={session.id}>
+                <div className={`session-row__icon session-row__icon--${session.mode}`}><SessionIcon size={18} /></div>
+                <div><strong>{modeNames[session.mode]}</strong><span>{formatRelativeDate(session.finishedAt)} · {from}</span></div>
+                <em>{result}</em>
+              </div>
+            );
           })}
-          {!sessions.length && <div className="empty-inline"><CalendarDays /><p>Complete a study session to see it here.</p></div>}
+          {!sessions.length && <p className="empty-inline">Finish a study session to see it here.</p>}
         </section>
       </div>
     </div>

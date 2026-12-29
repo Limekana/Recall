@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, Clock3, RefreshCw, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { PageHeader } from '../components/PageHeader';
 import { QuestionCard } from '../components/QuestionCard';
+import { SessionHeader, SessionProgress } from '../components/SessionHeader';
 import { StarredOption } from '../components/StudyMenu';
 import { cardsInActiveSets, EMPTY_PROGRESS, getDueCards } from '../engine/learningEngine';
 import { buildLearnQuestion } from '../engine/questions';
 import { useBackHandler } from '../lib/backStack';
+import { reviewMinutes, timeUntilReview } from '../lib/reviewTime';
 import { useNow } from '../lib/useNow';
 import { useRecallStore } from '../store/useRecallStore';
 import type { CardProgress, TestQuestion } from '../types';
@@ -90,59 +93,80 @@ export function ReviewPage() {
   }
 
   if (complete) {
+    const missed = [...new Set(weakIds)].map((id) => progress[id]).filter((state) => state !== undefined);
+    const nextMissed = missed.length ? missed.reduce((first, state) => (state.nextReview < first.nextReview ? state : first)) : null;
+    const summary = `${correctCount} of ${queue?.length} correct.`;
     return (
-      <div className="page review-page">
-        <div className="review-complete">
-          <CheckCircle2 size={34} />
-          <p className="eyebrow">Review complete</p>
-          <h1>Nothing due right now.</h1>
-          <p>{correctCount} of {queue?.length} answered correctly. Recall has scheduled the next intervals.</p>
-          <Link to="/" className="button button--primary">Back to today <ArrowRight size={18} /></Link>
-        </div>
+      <div className="focus-page">
+        <section className="completion">
+          <div className="completion__icon"><Check size={34} /></div>
+          <p className="eyebrow">Review finished</p>
+          {dueCards.length ? (
+            <>
+              <h1>{dueCards.length} {dueCards.length === 1 ? 'card is' : 'cards are'} due now.</h1>
+              <p>{summary} You can go straight on or come back later.</p>
+            </>
+          ) : nextMissed ? (
+            <>
+              <h1>{missed.length} {missed.length === 1 ? 'card comes' : 'cards come'} back soon.</h1>
+              <p>{summary} The {missed.length === 1 ? 'one you missed is' : 'first one you missed is'} due in {timeUntilReview(nextMissed, Math.max(now, nextMissed.lastSeen ?? 0))}.</p>
+            </>
+          ) : (
+            <>
+              <h1>Nothing due right now.</h1>
+              <p>{summary} Each card has its next review scheduled.</p>
+            </>
+          )}
+          <div className="button-row button-row--center">
+            <Link to="/" className={`button button--${dueCards.length ? 'secondary' : 'accent'}`}>Back to Today</Link>
+            {dueCards.length > 0 && <button className="button button--accent" onClick={start}>Review {dueCards.length} {dueCards.length === 1 ? 'card' : 'cards'} <ArrowRight size={18} /></button>}
+          </div>
+        </section>
       </div>
     );
   }
 
   if (queue && current && question) {
+    const state = progress[current.id];
+    // Until the answer is saved, the stored time is the one that made this card due.
+    const note = state && state.nextReview > now ? `Next review in ${timeUntilReview(state, state.lastSeen ?? 0)}.` : undefined;
     return (
-      <div className="focus-page review-session">
-        <header className="session-header">
-          <button className="icon-button icon-button--bordered" onClick={() => setQueue(null)} aria-label="Exit review"><X /></button>
-          <div className="session-header__title"><span>Due review</span><strong>{currentSet?.title ?? 'Mixed set'}</strong></div>
-          <span className="session-count">{position + 1} / {queue.length}</span>
-        </header>
-        <div className="session-progress"><span style={{ width: `${Math.round((position / queue.length) * 100)}%` }} /></div>
-        <QuestionCard key={questionKey} question={question} studySet={currentSet} onAnswer={grade} onOverride={override} onNext={() => setPosition((value) => value + 1)} />
+      <div className="focus-page">
+        <SessionHeader mode="Review" title={currentSet?.title ?? 'Mixed sets'} exit={() => setQueue(null)} exitLabel="Exit review" />
+        <SessionProgress value={position / queue.length} label={`${position + 1} of ${queue.length}`} />
+        <QuestionCard key={questionKey} question={question} studySet={currentSet} note={note} onAnswer={grade} onOverride={override} onNext={() => setPosition((value) => value + 1)} />
       </div>
     );
   }
 
+  const dueSets = new Set(dueCards.map((card) => card.setId)).size;
   return (
-    <div className="page review-page">
-      <header className="review-hero">
-        <div className="review-hero__icon"><RefreshCw /></div>
-        <div><p className="eyebrow">Long-term retention</p><h1>Review what’s ready.</h1><p>Cards appear here only when their scheduled interval has passed.</p></div>
-      </header>
+    <div className="page">
+      <PageHeader title="Review" description="Cards you’ve studied come back here when it’s time to see them again." />
       {dueCards.length ? (
         <section className="due-card">
-          <div><Clock3 size={23} /><span><strong>{dueCards.length}</strong> {dueCards.length === 1 ? 'card' : 'cards'} due now</span></div>
-          <p>About {Math.max(1, Math.ceil(dueCards.length * 0.35))} minutes · mixed from {new Set(dueCards.map((card) => card.setId)).size} sets</p>
+          <div>
+            <h2>{dueCards.length} {dueCards.length === 1 ? 'card' : 'cards'} due</h2>
+            <p>From {dueSets} {dueSets === 1 ? 'set' : 'sets'}. About {reviewMinutes(dueCards.length)}.</p>
+          </div>
           {starredDue.length > 0 && <StarredOption count={starredDue.length} value={starredOnly} onChange={setStarredOnly} />}
           <button className="button button--accent" onClick={start}>Start review <ArrowRight size={18} /></button>
         </section>
       ) : (
-        <section className="empty-state review-empty">
-          <CheckCircle2 size={32} />
-          <h2>You’re caught up.</h2>
-          <p>Learned cards will appear here when they’re ready for another pass.</p>
-          <Link to="/library" className="button button--secondary">Browse your sets</Link>
+        <section className="empty-state">
+          <CheckCircle2 size={28} />
+          <h2>Nothing due</h2>
+          <p>Study a set and its cards will come back here over the next days.</p>
+          <Link to="/library" className="button button--secondary">Open library</Link>
         </section>
       )}
-      <section className="review-explainer">
-        <p className="eyebrow">How it works</p>
-        <div><strong>01</strong><h3>Answer honestly</h3><p>Typed recall earns more mastery than recognition.</p></div>
-        <div><strong>02</strong><h3>Intervals adapt</h3><p>Correct cards wait longer. Missed cards return sooner.</p></div>
-        <div><strong>03</strong><h3>Nothing is hidden</h3><p>Your mastery and next review are always explainable.</p></div>
+      <section className="section">
+        <h2>How reviews are timed</h2>
+        <ol className="steps">
+          <li><h3>Right answers wait longer</h3><p>The gap starts at one day and grows to a month or more.</p></li>
+          <li><h3>Wrong answers return fast</h3><p>A missed card is due again after 5 to 15 minutes.</p></li>
+          <li><h3>Typing counts for more</h3><p>A typed answer raises a card’s score more than picking one.</p></li>
+        </ol>
       </section>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Shuffle, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ArrowLeftRight, ArrowRight, Shuffle } from 'lucide-react';
 import { QuestionCard } from '../../components/QuestionCard';
+import { SessionHeader, SessionProgress } from '../../components/SessionHeader';
 import { StudyMenu } from '../../components/StudyMenu';
 import {
   advanceLearn, answerLearn, createLearnState, currentLearnCard, isLearnFinished, isRoundOver,
@@ -111,45 +111,48 @@ export function LearnSession({ studySet }: { studySet: StudySet }) {
 
   if (finished) {
     return (
-      <SessionComplete setId={setId} correct={learn.correct} answered={learn.answered} title="You recalled every card." onAgain={startOver}>
-        {learn.weak.length ? `${learn.weak.length} of ${learn.order.length} cards took more than one try.` : `All ${learn.order.length} cards on the first try.`}
+      <SessionComplete setId={setId} mode="Learn" correct={learn.correct} answered={learn.answered} onAgain={startOver}>
+        {learn.weak.length ? `You recalled every card. ${learn.weak.length} of ${learn.order.length} took more than one try.` : 'You recalled every card on the first try.'}
       </SessionComplete>
     );
   }
 
   const doneCount = learn.order.filter((id) => learn.stage[id] === 'done').length;
   const position = Math.min(learn.position + 1, learn.queue.length);
+  const answeredId = turn?.question.cardId;
+  const note = !answeredId ? undefined
+    : learn.stage[answeredId] === 'done' ? 'Done for this session.'
+      : learn.missedThisRound.includes(answeredId) ? 'This card comes back later in the session.'
+        : 'Next time you’ll recall it without options.';
 
   return (
-    <div className="focus-page study-session">
-      <header className="session-header">
-        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered" aria-label="Exit session"><X /></Link>
-        <div className="session-header__title"><span>Learn</span><strong>{studySet.title}</strong></div>
+    <div className="focus-page">
+      <SessionHeader mode="Learn" title={studySet.title} exit={`/sets/${setId}`} exitLabel="Exit session">
         <div className="session-tools">
-          <button className={`icon-button icon-button--bordered${shuffled ? ' is-active' : ''}`} disabled={Boolean(turn) || roundOver} onClick={() => { setShuffled(true); setLearn(shuffleLearn(learn, String(Date.now()))); }} aria-label="Shuffle cards"><Shuffle size={18} /></button>
-          <button className={`direction-toggle${reverse ? ' is-active' : ''}`} disabled={Boolean(turn) || roundOver} onClick={() => setReverse((value) => !value)} aria-label="Reverse term and definition">A ↔ B</button>
+          <button className={`icon-button icon-button--bordered${shuffled ? ' is-active' : ''}`} disabled={Boolean(turn) || roundOver} onClick={() => { setShuffled(true); setLearn(shuffleLearn(learn, String(Date.now()))); }} aria-label="Shuffle cards" title="Shuffle cards"><Shuffle size={18} /></button>
+          <button className={`icon-button icon-button--bordered${reverse ? ' is-active' : ''}`} disabled={Boolean(turn) || roundOver} onClick={() => setReverse((value) => !value)} aria-pressed={reverse} aria-label="Swap term and definition" title="Swap term and definition"><ArrowLeftRight size={18} /></button>
           <StudyMenu starred={{ count: starredCount, value: starredOnly, onChange: setStarredOnly }} showRetype onStartOver={startOver} />
         </div>
-      </header>
-      <div className="session-progress" role="progressbar" aria-label="Learn progress" aria-valuenow={Math.round(learnProgress(learn) * 100)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${learnProgress(learn) * 100}%` }} /></div>
-      <p className="session-counter">{roundOver ? `Round ${learn.round} done` : `Round ${learn.round} · ${position} / ${learn.queue.length}`}</p>
+      </SessionHeader>
+      <SessionProgress value={learnProgress(learn)} label={roundOver ? `Round ${learn.round} done` : `Round ${learn.round}, ${position} of ${learn.queue.length}`} />
 
       {roundOver ? (
-        <section className="round-summary">
-          <p className="eyebrow">Round {learn.round} done</p>
-          <h1>{doneCount} of {learn.order.length} cards recalled</h1>
-          {learn.missedThisRound.length > 0 ? (
-            <>
-              <p>These come back first in the next round:</p>
-              <ul>
-                {learn.missedThisRound.map((id) => allCards.find((item) => item.id === id)).map((item) => item && <li key={item.id}><strong>{item.term}</strong><span>{item.definition}</span></li>)}
-              </ul>
-            </>
-          ) : <p>No misses this round.</p>}
-          <button className="button button--primary" onClick={() => setLearn(startNextRound)}>Next round <ArrowRight size={17} /></button>
+        <section className="study-stage round-summary">
+          <div>
+            <h2>{doneCount} of {learn.order.length} cards recalled</h2>
+            {learn.missedThisRound.length > 0 ? (
+              <>
+                <p>These come back first in the next round:</p>
+                <ul>
+                  {learn.missedThisRound.map((id) => allCards.find((item) => item.id === id)).map((item) => item && <li key={item.id}><strong>{item.term}</strong><span>{item.definition}</span></li>)}
+                </ul>
+              </>
+            ) : <p>No misses this round.</p>}
+          </div>
+          <button className="button button--accent" onClick={() => setLearn(startNextRound)}>Next round <ArrowRight size={18} /></button>
         </section>
       ) : question && (
-        <QuestionCard key={`${question.id}:${reverse}`} question={question} studySet={studySet} onAnswer={onAnswer} onOverride={onOverride} onNext={onNext} />
+        <QuestionCard key={`${question.id}:${reverse}`} question={question} studySet={studySet} note={note} onAnswer={onAnswer} onOverride={onOverride} onNext={onNext} />
       )}
     </div>
   );

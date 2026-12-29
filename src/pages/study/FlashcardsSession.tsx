@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Eye, Shuffle, Sparkles, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Shuffle } from 'lucide-react';
+import { SessionHeader, SessionProgress } from '../../components/SessionHeader';
 import { SpeakButton } from '../../components/SpeakButton';
 import { StudyMenu } from '../../components/StudyMenu';
+import { textSize } from '../../components/textSize';
 import { speak } from '../../lib/speech';
 import { useStudyCards } from '../../lib/useStudyCards';
 import { getCardSide, seededShuffle } from '../../lib/utils';
@@ -115,28 +116,25 @@ export function FlashcardsSession({ studySet }: { studySet: StudySet }) {
 
   if (isComplete) {
     return (
-      <SessionComplete setId={setId} correct={correctCount} answered={queue.length} title="You’ve been through the deck." onAgain={restart}>
-        {weakIds.length ? `${weakIds.length} of ${queue.length} cards still need work.` : `You knew all ${queue.length} cards.`}
+      <SessionComplete setId={setId} mode="Flashcards" correct={correctCount} answered={queue.length} onAgain={restart}>
+        {weakIds.length ? `${weakIds.length} ${weakIds.length === 1 ? 'card is' : 'cards are'} still unsure. Find ${weakIds.length === 1 ? 'it' : 'them'} in Review in a few minutes.` : 'You knew every card.'}
       </SessionComplete>
     );
   }
   if (!currentCard || !side) return null;
 
   return (
-    <div className="focus-page study-session">
-      <header className="session-header">
-        <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered" aria-label="Exit session"><X /></Link>
-        <div className="session-header__title"><span>Flashcards</span><strong>{studySet.title}</strong></div>
+    <div className="focus-page">
+      <SessionHeader mode="Flashcards" title={studySet.title} exit={`/sets/${setId}`} exitLabel="Exit session">
         <div className="session-tools">
-          <button className={`icon-button icon-button--bordered${shuffle ? ' is-active' : ''}`} onClick={toggleShuffle} aria-label="Shuffle cards"><Shuffle size={18} /></button>
-          <button className={`direction-toggle${reverse ? ' is-active' : ''}`} onClick={() => setReverse((value) => !value)} aria-label="Reverse term and definition">A ↔ B</button>
+          <button className={`icon-button icon-button--bordered${shuffle ? ' is-active' : ''}`} onClick={toggleShuffle} aria-pressed={shuffle} aria-label="Shuffle cards" title="Shuffle cards"><Shuffle size={18} /></button>
+          <button className={`icon-button icon-button--bordered${reverse ? ' is-active' : ''}`} onClick={() => setReverse((value) => !value)} aria-pressed={reverse} aria-label="Swap term and definition" title="Swap term and definition"><ArrowLeftRight size={18} /></button>
           <StudyMenu starred={{ count: starredCount, value: starredOnly, onChange: setStarredOnly }} />
         </div>
-      </header>
-      <div className="session-progress"><span style={{ width: `${Math.round((position / queue.length) * 100)}%` }} /></div>
-      <p className="session-counter">{position + 1} / {queue.length}</p>
+      </SessionHeader>
+      <SessionProgress value={position / queue.length} label={`${position + 1} of ${queue.length}`} />
 
-      <section className="flashcard-stage">
+      <section className="study-stage">
         <div className="flip-card-wrap">
           {/* Keyed per turn: reusing the element would show the next answer while it flips back. */}
           <button
@@ -151,16 +149,28 @@ export function FlashcardsSession({ studySet }: { studySet: StudySet }) {
               setTouchStart(null);
             }}
           >
-            <span className="flip-card__face flip-card__front"><small>{reverse ? 'Definition' : 'Term'}</small><strong>{side.prompt}</strong><em><Eye size={16} /> Tap to reveal</em></span>
-            <span className="flip-card__face flip-card__back"><small>{reverse ? 'Term' : 'Definition'}</small><strong>{side.answer}</strong><em>Tap to see the prompt</em></span>
+            <span className="flip-card__face flip-card__front" aria-hidden={flipped}>
+              <span className="flip-card__label">{reverse ? 'Definition' : 'Term'}</span>
+              <span className="flip-card__text"><strong className={textSize(side.prompt)}>{side.prompt}</strong></span>
+            </span>
+            <span className="flip-card__face flip-card__back" aria-hidden={!flipped}>
+              <span className="flip-card__label">{reverse ? 'Term' : 'Definition'}</span>
+              <span className="flip-card__text"><strong className={textSize(side.answer)}>{side.answer}</strong></span>
+            </span>
           </button>
           <SpeakButton text={spoken} lang={spokenLang} className="flip-card-wrap__speak" />
         </div>
-        <div className={`recall-controls${flipped ? ' is-visible' : ''}`} aria-hidden={!flipped}>
-          <button className="recall-button recall-button--again" disabled={!flipped} onClick={() => grade(false)}><ArrowLeft size={19} /><span><small>Still learning</small>Show sooner</span></button>
-          <button className="recall-button recall-button--know" disabled={!flipped} onClick={() => grade(true)}><span><small>Know it</small>Longer interval</span><ArrowRight size={19} /></button>
+        <div className="recall-controls">
+          {flipped ? (
+            <>
+              <button className="recall-button recall-button--again" onClick={() => grade(false)}><ArrowLeft size={19} /><span>Still learning<small>Comes back sooner</small></span></button>
+              <button className="recall-button recall-button--know" onClick={() => grade(true)}><span>Know it<small>Waits longer</small></span><ArrowRight size={19} /></button>
+            </>
+          ) : (
+            <button className="button button--accent" onClick={() => setFlipped(true)}>Show answer</button>
+          )}
         </div>
-        <p className="keyboard-hint"><Sparkles size={15} /> Space to flip · arrows to grade</p>
+        <p className="keyboard-hint"><kbd>Space</kbd> flips the card, <kbd>←</kbd> still learning, <kbd>→</kbd> know it</p>
       </section>
     </div>
   );
