@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectDelimiter, editDistance, gradeAnswer, isAnswerCorrect, parseImportText, seededNumber } from './utils';
+import { detectDelimiter, editDistance, gradeAnswer, isAnswerCorrect, parseImportText, seededNumber, splitAnswers, spellingDiff } from './utils';
 
 describe('spreadsheet import', () => {
   it('detects tab-separated rows', () => {
@@ -84,8 +84,8 @@ describe('answer comparison', () => {
   });
 
   it('never accepts another card’s answer as a typo', () => {
-    expect(gradeAnswer('hypotension', 'hypertension', ['hypotension'])).toBe('wrong');
-    expect(gradeAnswer('far', 'får', ['far'])).toBe('wrong');
+    expect(gradeAnswer('hypotension', 'hypertension', { otherAnswers: ['hypotension'] })).toBe('wrong');
+    expect(gradeAnswer('far', 'får', { otherAnswers: ['far'] })).toBe('wrong');
   });
 
   it('allows no typos on short words or numbers', () => {
@@ -109,5 +109,42 @@ describe('seeded randomness', () => {
     const buckets = [0, 0, 0, 0];
     for (let index = 0; index < 4000; index += 1) buckets[seededNumber(`round:${index}`) % 4] += 1;
     buckets.forEach((count) => expect(Math.abs(count - 1000)).toBeLessThan(150));
+  });
+});
+
+describe('several answers on one card', () => {
+  it('splits lists but not numbers, units or parentheses', () => {
+    expect(splitAnswers('glad, happy')).toEqual(['glad', 'happy']);
+    expect(splitAnswers('han/hon; den')).toEqual(['han', 'hon', 'den']);
+    expect(splitAnswers('3,14')).toEqual(['3,14']);
+    expect(splitAnswers('km/h')).toEqual(['km/h']);
+    expect(splitAnswers('cell (plant, animal)')).toEqual(['cell (plant, animal)']);
+  });
+
+  it('accepts one when the set allows it', () => {
+    expect(gradeAnswer('happy', 'glad, happy', { acceptAny: true })).toBe('correct');
+    expect(gradeAnswer('happy', 'glad, happy')).toBe('wrong');
+    expect(gradeAnswer('happy, glad', 'glad, happy')).toBe('correct');
+    expect(gradeAnswer('sad', 'glad, happy', { acceptAny: true })).toBe('wrong');
+  });
+
+  it('accepts the answer of another card with the same prompt', () => {
+    expect(gradeAnswer('large', 'big', { alsoAccepted: ['large'] })).toBe('correct');
+  });
+
+  it('refuses typos and missing accents when strict', () => {
+    expect(gradeAnswer('fotosyntes', 'Fotosyntes', { strict: true })).toBe('correct');
+    expect(gradeAnswer('fotosyntis', 'fotosyntes', { strict: true })).toBe('wrong');
+    expect(gradeAnswer('far', 'får', { strict: true })).toBe('wrong');
+  });
+});
+
+describe('spellingDiff', () => {
+  const missed = (given: string, expected: string) => spellingDiff(given, expected).filter(({ ok }) => !ok).map(({ letter }) => letter).join('');
+  it('marks the letters that were left out or wrong', () => {
+    expect(missed('nödvändig', 'nödvändig')).toBe('');
+    expect(missed('nodvändig', 'nödvändig')).toBe('ö');
+    expect(missed('acomodate', 'accommodate')).toHaveLength(2);
+    expect(missed('', 'hej')).toBe('hej');
   });
 });

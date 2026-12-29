@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppLifecycle } from './components/AppLifecycle';
 import { AppShell } from './components/AppShell';
 import { useRecallStore } from './store/useRecallStore';
 import { HomePage } from './pages/HomePage';
@@ -74,6 +75,7 @@ export default function App() {
 
   return (
     <AppShell>
+      <AppLifecycle />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/library" element={<LibraryPage />} />

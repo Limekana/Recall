@@ -14,6 +14,9 @@ import {
 import { textSize } from '../components/textSize';
 import { EMPTY_PROGRESS } from '../engine/learningEngine';
 import { buildLearnQuestion } from '../engine/questions';
+import { StarredOption } from '../components/StudyMenu';
+import { SpeakButton } from '../components/SpeakButton';
+import { useStudyCards } from '../lib/useStudyCards';
 import { gradeAnswer, seededShuffle } from '../lib/utils';
 import { useRecallStore } from '../store/useRecallStore';
 import type { CardProgress, TestQuestion } from '../types';
@@ -130,15 +133,28 @@ function dragTarget(drag: DragState, shape: BlastShape, board: BlastBoard): [num
   return candidates.find(([r, c]) => canPlaceShape(board, shape, r, c)) ?? nearest;
 }
 
+/** Multiple choice, by click or keys 1–4. */
+function BlastOptions({ options, onChoose }: { options: string[]; onChoose: (option: string) => void }) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || !/^[1-9]$/.test(event.key)) return;
+      const option = options[Number(event.key) - 1];
+      if (option !== undefined) onChoose(option);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+  const long = options.some((option) => option.length > 60);
+  return <div className={`blast-options${long ? ' is-long' : ''}`}>{options.map((option) => <button key={option} onClick={() => onChoose(option)}>{option}</button>)}</div>;
+}
+
 export function BlockBlastPage() {
   const { setId = '' } = useParams();
-  const studySet = useRecallStore((state) => state.sets.find((item) => item.id === setId));
-  const storedCards = useRecallStore((state) => state.cards);
+  const { studySet, allCards, cards, starredCount, starredOnly, setStarredOnly } = useStudyCards(setId, 3);
   const sessions = useRecallStore((state) => state.sessions);
   const answerCard = useRecallStore((state) => state.answerCard);
   const reviseAnswer = useRecallStore((state) => state.reviseAnswer);
   const recordSession = useRecallStore((state) => state.recordSession);
-  const cards = useMemo(() => storedCards.filter((card) => card.setId === setId), [setId, storedCards]);
   const [phase, setPhase] = useState<GamePhase>('intro');
   const [board, setBoard] = useState<BlastBoard>(() => createBlastBoard());
   const [tray, setTray] = useState<BlastPiece[]>([]);
@@ -240,7 +256,7 @@ export function BlockBlastPage() {
     turn.current += 1;
     const progress = useRecallStore.getState().progress[card.id] ?? EMPTY_PROGRESS(card.id);
     return {
-      question: { question: buildLearnQuestion(card, cards, progress, false), turn: turn.current },
+      question: { question: buildLearnQuestion(card, allCards, progress, false, studySet, 'choice'), turn: turn.current },
       queue: [...rest, card.id]
     };
   }
@@ -304,7 +320,7 @@ export function BlockBlastPage() {
   function submitAnswer(given: string) {
     if (!active || miss) return;
     const { question } = active;
-    const typedGrade = question.kind === 'typed' ? gradeAnswer(given, question.answer, question.otherAnswers) : null;
+    const typedGrade = question.kind === 'typed' ? gradeAnswer(given, question.answer, question.rules) : null;
     const correct = typedGrade ? typedGrade !== 'wrong' : given === question.answer;
     const before = useRecallStore.getState().progress[question.cardId];
     void answerCard(question.cardId, { correct, kind: question.kind, answeredAt: Date.now() });
@@ -313,12 +329,25 @@ export function BlockBlastPage() {
       askNext(cardQueue, rewardCorrect(tray, typedGrade === 'typo' ? `Spelling: ${question.answer}` : undefined));
       return;
     }
+    recordMiss(question, before, given.trim());
+  }
+
+  function giveUp() {
+    if (!active || miss) return;
+    const { question } = active;
+    const before = useRecallStore.getState().progress[question.cardId];
+    void answerCard(question.cardId, { correct: false, kind: question.kind, answeredAt: Date.now() });
+    setAnswers((value) => value + 1);
+    recordMiss(question, before);
+  }
+
+  function recordMiss(question: TestQuestion, before: CardProgress | undefined, given?: string) {
     weakCardIds.current.add(question.cardId);
     // Bring the missed card back after a couple of other questions.
     const queue = cardQueue.filter((id) => id !== question.cardId);
     queue.splice(Math.min(2, queue.length), 0, question.cardId);
     setCardQueue(queue);
-    setMiss({ question, given: question.kind === 'typed' ? given.trim() : given, before });
+    setMiss({ question, given, before });
   }
 
   function continueAfterMiss() {
@@ -463,6 +492,7 @@ export function BlockBlastPage() {
           <h1>Know it.<br />Place it.</h1>
           <p>Each right answer earns a piece. Drag it onto the board and fill rows or columns to clear them. Place all three pieces to get new ones.</p>
           {bestScore > 0 && <div className="game-intro__best"><Trophy size={17} /> Best score <strong>{bestScore.toLocaleString()}</strong></div>}
+          <div className="game-options"><StarredOption count={starredCount} min={3} value={starredOnly} onChange={setStarredOnly} /></div>
           <button className="button button--accent" onClick={startGame}>Start playing</button>
         </section>
       </div>
@@ -491,25 +521,31 @@ export function BlockBlastPage() {
           </div>
           {miss ? (
             <div className="blast-miss">
-              <strong>Not quite</strong>
+              <strong>{miss.given === undefined ? 'Here’s the answer' : 'Not quite'}</strong>
               {miss.given !== undefined && miss.question.kind === 'typed' && <span>You wrote: {miss.given}</span>}
               <span>Answer: <b>{miss.question.answer}</b></span>
               <div className="blast-miss__actions">
-                {miss.question.kind === 'typed' && <button className="button button--secondary" onClick={overrideMiss}><ThumbsUp size={17} /> I was right</button>}
+                {miss.question.kind === 'typed' && miss.given !== undefined && <button className="button button--secondary" onClick={overrideMiss}><ThumbsUp size={17} /> I was right</button>}
                 <button className="button button--primary" onClick={continueAfterMiss} autoFocus>Next question <ArrowRight size={18} /></button>
               </div>
             </div>
           ) : question ? (
             <>
-              <p className="eyebrow">{question.kind === 'typed' ? 'Type the term' : 'Choose the answer'}</p>
-              <h2 className={textSize(question.prompt)}>{question.prompt}</h2>
+              <div className="blast-recall__heading">
+                <p className="eyebrow">{question.kind === 'typed' ? 'Type the term' : 'Choose the answer'}</p>
+                <button type="button" className="text-link" onClick={giveUp}>Don’t know</button>
+              </div>
+              <div className="blast-recall__prompt">
+                <h2 className={textSize(question.prompt)}>{question.prompt}</h2>
+                <SpeakButton text={question.prompt} lang={question.promptSide === 'term' ? studySet.termLang : studySet.definitionLang} />
+              </div>
               {question.kind === 'typed' ? (
                 <form className="blast-typed" onSubmit={(event) => { event.preventDefault(); if (typedAnswer.trim()) submitAnswer(typedAnswer); }}>
                   <input ref={typedInput} className="text-input" value={typedAnswer} onChange={(event) => setTypedAnswer(event.target.value)} aria-label="Your answer" placeholder="Type your answer" autoComplete="off" enterKeyHint="done" />
                   <button className="button button--primary" disabled={!typedAnswer.trim()}>Check</button>
                 </form>
               ) : (
-                <div className={`blast-options${question.options?.some((option) => option.length > 60) ? ' is-long' : ''}`}>{question.options?.map((option) => <button key={option} onClick={() => submitAnswer(option)}>{option}</button>)}</div>
+                <BlastOptions options={question.options ?? []} onChoose={submitAnswer} />
               )}
             </>
           ) : (

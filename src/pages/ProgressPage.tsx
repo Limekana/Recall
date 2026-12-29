@@ -1,4 +1,4 @@
-import { BookOpen, BrainCircuit, ClipboardCheck, Flame, Gamepad2, Grid3X3, RefreshCw } from 'lucide-react';
+import { BookOpen, BrainCircuit, ClipboardCheck, Flame, Gamepad2, Grid3X3, RefreshCw, Volume2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { MasteryBar } from '../components/MasteryBar';
 import { PageHeader } from '../components/PageHeader';
@@ -13,7 +13,8 @@ const modeNames = {
   test: 'Test',
   match: 'Match',
   rapid: 'Rapid Fire',
-  blast: 'Block Blast'
+  blast: 'Block Blast',
+  spell: 'Spell'
 };
 
 const modeIcons = {
@@ -23,7 +24,8 @@ const modeIcons = {
   test: ClipboardCheck,
   match: Gamepad2,
   rapid: Flame,
-  blast: Grid3X3
+  blast: Grid3X3,
+  spell: Volume2
 };
 
 export function ProgressPage() {

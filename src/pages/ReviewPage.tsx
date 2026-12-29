@@ -2,26 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
-import { QuestionStage } from '../components/QuestionStage';
+import { QuestionCard } from '../components/QuestionCard';
 import { SessionHeader, SessionProgress } from '../components/SessionHeader';
+import { StarredOption } from '../components/StudyMenu';
 import { cardsInActiveSets, EMPTY_PROGRESS, getDueCards } from '../engine/learningEngine';
 import { buildLearnQuestion } from '../engine/questions';
-import { gradeAnswer } from '../lib/utils';
+import { useBackHandler } from '../lib/backStack';
 import { reviewMinutes, timeUntilReview } from '../lib/reviewTime';
 import { useNow } from '../lib/useNow';
 import { useRecallStore } from '../store/useRecallStore';
-import type { CardProgress, QuestionKind, TestQuestion } from '../types';
-
-interface ReviewFeedback {
-  correct: boolean;
-  answer: string;
-  given?: string;
-  kind: QuestionKind;
-  cardId: string;
-  before: CardProgress | undefined;
-  overridden?: boolean;
-  typo?: boolean;
-}
+import type { CardProgress, TestQuestion } from '../types';
 
 export function ReviewPage() {
   const storedCards = useRecallStore((state) => state.cards);
@@ -31,25 +21,23 @@ export function ReviewPage() {
   const reviseAnswer = useRecallStore((state) => state.reviseAnswer);
   const recordSession = useRecallStore((state) => state.recordSession);
   const now = useNow();
-  const dueCards = useMemo(() => getDueCards(cardsInActiveSets(storedCards, sets), progress, Math.max(now, Date.now())), [now, progress, sets, storedCards]);
+  const [starredOnly, setStarredOnly] = useState(false);
+  const allDue = useMemo(() => getDueCards(cardsInActiveSets(storedCards, sets), progress, Math.max(now, Date.now())), [now, progress, sets, storedCards]);
+  const starredDue = allDue.filter((card) => card.starred);
+  const dueCards = starredOnly && starredDue.length ? starredDue : allDue;
   const [queue, setQueue] = useState<string[] | null>(null);
   const [position, setPosition] = useState(0);
-  const [typedAnswer, setTypedAnswer] = useState('');
-  const [feedback, setFeedback] = useState<ReviewFeedback | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [weakIds, setWeakIds] = useState<string[]>([]);
   const startedAt = useRef(Date.now());
   const saved = useRef(false);
-  const typedInput = useRef<HTMLInputElement>(null);
+  const before = useRef<CardProgress | undefined>(undefined);
+  useBackHandler(queue !== null, () => setQueue(null));
   // Sync can delete cards mid-session; drop them instead of falling out of the review.
   const missing = new Set(queue?.filter((id) => !storedCards.some((card) => card.id === id)));
   if (queue && missing.size) {
     setQueue(queue.filter((id) => !missing.has(id)));
     setPosition(position - queue.slice(0, position).filter((id) => missing.has(id)).length);
-    if (missing.has(queue[position])) {
-      setFeedback(null);
-      setTypedAnswer('');
-    }
   }
   const current = storedCards.find((card) => card.id === queue?.[position]);
   const currentSet = sets.find((item) => item.id === current?.setId);
@@ -60,15 +48,11 @@ export function ReviewPage() {
   if (frozenQuestion.key !== questionKey) {
     setFrozenQuestion({
       key: questionKey,
-      question: current ? buildLearnQuestion(current, setCards, progress[current.id] ?? EMPTY_PROGRESS(current.id), false) : null
+      question: current ? buildLearnQuestion(current, setCards, progress[current.id] ?? EMPTY_PROGRESS(current.id), false, currentSet) : null
     });
   }
   const question = frozenQuestion.key === questionKey ? frozenQuestion.question : null;
   const complete = queue !== null && position >= queue.length;
-
-  useEffect(() => {
-    if (question?.kind === 'typed' && !feedback) typedInput.current?.focus();
-  }, [feedback, question]);
 
   useEffect(() => {
     if (!complete || saved.current || !queue?.length) return;
@@ -84,60 +68,28 @@ export function ReviewPage() {
     });
   }, [complete, correctCount, queue, recordSession, weakIds]);
 
-  useEffect(() => {
-    if (!feedback) return;
-    function onKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLButtonElement | null;
-      if (event.key !== 'Enter' || (target?.tagName === 'BUTTON' && !target.disabled)) return;
-      event.preventDefault();
-      setPosition((value) => value + 1);
-      setTypedAnswer('');
-      setFeedback(null);
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [feedback]);
-
   function start() {
     setQueue(dueCards.map((card) => card.id));
     setPosition(0);
-    setTypedAnswer('');
-    setFeedback(null);
     setCorrectCount(0);
     setWeakIds([]);
     startedAt.current = Date.now();
     saved.current = false;
   }
 
-  async function grade(correct: boolean, given?: string, typo = false) {
-    if (!current || !question || feedback) return;
-    const before = progress[current.id];
-    setFeedback({ correct, answer: question.answer, given, kind: question.kind, cardId: current.id, before, typo });
+  function grade(correct: boolean) {
+    if (!current || !question) return;
+    before.current = progress[current.id];
     if (correct) setCorrectCount((value) => value + 1);
     else setWeakIds((items) => [...items, current.id]);
-    await answerCard(current.id, { correct, kind: question.kind, answeredAt: Date.now() });
+    void answerCard(current.id, { correct, kind: question.kind, answeredAt: Date.now() });
   }
 
-  async function override() {
-    if (!feedback || feedback.correct) return;
-    const { cardId, before, kind } = feedback;
-    setFeedback({ ...feedback, correct: true, overridden: true });
+  function override() {
+    if (!current || !question) return;
     setCorrectCount((value) => value + 1);
-    setWeakIds((items) => items.filter((id) => id !== cardId));
-    await reviseAnswer(cardId, before, { correct: true, kind, answeredAt: Date.now() });
-  }
-
-  function submitTyped(event: React.FormEvent) {
-    event.preventDefault();
-    if (!question || !typedAnswer.trim()) return;
-    const result = gradeAnswer(typedAnswer, question.answer, question.otherAnswers);
-    void grade(result !== 'wrong', typedAnswer.trim(), result === 'typo');
-  }
-
-  function next() {
-    setPosition((value) => value + 1);
-    setTypedAnswer('');
-    setFeedback(null);
+    setWeakIds((items) => items.filter((id) => id !== current.id));
+    void reviseAnswer(current.id, before.current, { correct: true, kind: question.kind, answeredAt: Date.now() });
   }
 
   if (complete) {
@@ -151,7 +103,7 @@ export function ReviewPage() {
           <p className="eyebrow">Review finished</p>
           {dueCards.length ? (
             <>
-              <h1>{dueCards.length} {dueCards.length === 1 ? 'card is' : 'cards are'} due again.</h1>
+              <h1>{dueCards.length} {dueCards.length === 1 ? 'card is' : 'cards are'} due now.</h1>
               <p>{summary} You can go straight on or come back later.</p>
             </>
           ) : nextMissed ? (
@@ -175,27 +127,14 @@ export function ReviewPage() {
   }
 
   if (queue && current && question) {
-    const answered = feedback ? progress[feedback.cardId] : undefined;
-    const nextIn = answered && answered !== feedback?.before ? timeUntilReview(answered, answered.lastSeen ?? 0) : null;
+    const state = progress[current.id];
+    // Until the answer is saved, the stored time is the one that made this card due.
+    const note = state && state.nextReview > now ? `Next review in ${timeUntilReview(state, state.lastSeen ?? 0)}.` : undefined;
     return (
       <div className="focus-page">
         <SessionHeader mode="Review" title={currentSet?.title ?? 'Mixed sets'} exit={() => setQueue(null)} exitLabel="Exit review" />
-        <SessionProgress position={position} total={queue.length} />
-        <QuestionStage
-          question={question}
-          label={question.kind === 'typed' ? 'Type the term' : 'Choose the answer'}
-          feedback={feedback}
-          typedAnswer={typedAnswer}
-          typedInput={typedInput}
-          correctNote={nextIn ? `Next review in ${nextIn}.` : ''}
-          wrongNote={nextIn ? `This card is due again in ${nextIn}.` : ''}
-          continueLabel="Next"
-          onTypedChange={setTypedAnswer}
-          onChoose={(option) => void grade(option === question.answer, option)}
-          onSubmitTyped={submitTyped}
-          onOverride={() => void override()}
-          onContinue={next}
-        />
+        <SessionProgress value={position / queue.length} label={`${position + 1} of ${queue.length}`} />
+        <QuestionCard key={questionKey} question={question} studySet={currentSet} note={note} onAnswer={grade} onOverride={override} onNext={() => setPosition((value) => value + 1)} />
       </div>
     );
   }
@@ -210,6 +149,7 @@ export function ReviewPage() {
             <h2>{dueCards.length} {dueCards.length === 1 ? 'card' : 'cards'} due</h2>
             <p>From {dueSets} {dueSets === 1 ? 'set' : 'sets'}. About {reviewMinutes(dueCards.length)}.</p>
           </div>
+          {starredDue.length > 0 && <StarredOption count={starredDue.length} value={starredOnly} onChange={setStarredOnly} />}
           <button className="button button--accent" onClick={start}>Start review <ArrowRight size={18} /></button>
         </section>
       ) : (

@@ -1,8 +1,11 @@
-import { defineConfig } from 'vite';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // Other checkouts of this repository live in .claude/worktrees.
+  test: { exclude: [...configDefaults.exclude, '.claude/**'] },
+  server: { watch: { ignored: ['**/.claude/**'] } },
   plugins: [
     react(),
     VitePWA({

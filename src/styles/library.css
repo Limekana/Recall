@@ -2,7 +2,8 @@
 .filter-button[aria-pressed='true'] { color: var(--signal); border-color: var(--signal-line); background: var(--signal-soft); }
 
 /* Review start page */
-.due-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: 28px 32px; border: 1px solid var(--signal-line); border-radius: var(--radius-lg); background: linear-gradient(145deg, var(--panel-tint), var(--sunken) 70%); }
+.due-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5); padding: 28px 32px; border: 1px solid var(--signal-line); border-radius: var(--radius-lg); background: linear-gradient(145deg, var(--panel-tint), var(--sunken) 70%); }
+.due-card .switch-row { order: 1; padding-top: var(--space-4); border-top: 1px solid var(--line); border-radius: 0; }
 .due-card p { margin-top: var(--space-2); color: var(--muted); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-5); margin-top: var(--space-4); }
 .steps li { padding-top: var(--space-4); border-top: 1px solid var(--line-strong); }
@@ -13,6 +14,7 @@
   .library-toolbar { flex-direction: column; }
   /* flex: 1 would set the height once the toolbar is a column */
   .library-toolbar .search-field { flex: none; }
+  .due-card .switch-row { order: 0; }
   .due-card { flex-direction: column; align-items: stretch; padding: 20px; }
   .steps { grid-template-columns: 1fr; gap: var(--space-4); }
 }

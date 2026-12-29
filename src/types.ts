@@ -1,5 +1,6 @@
-export type StudyMode = 'flashcards' | 'learn' | 'review' | 'test' | 'match' | 'rapid' | 'blast';
-export type QuestionKind = 'choice' | 'typed' | 'true-false';
+export type StudyMode = 'flashcards' | 'learn' | 'review' | 'test' | 'match' | 'rapid' | 'blast' | 'spell';
+export type QuestionKind = 'choice' | 'typed' | 'true-false' | 'self';
+export type CardSide = 'term' | 'definition';
 
 export interface StudySet {
   id: string;
@@ -9,6 +10,22 @@ export interface StudySet {
   archived: boolean;
   createdAt: number;
   updatedAt: number;
+  /** Study settings. All optional: older app versions and synced libraries don't have them. */
+  termLang?: string;
+  definitionLang?: string;
+  /** For answers like "glad, happy": is one of them enough (default), or are all needed? */
+  answerRule?: 'any' | 'all';
+  /** 'strict' ignores only case and punctuation; the default also forgives small typos and accents. */
+  grading?: 'lenient' | 'strict';
+}
+
+export interface GradingRules {
+  /** Answers of the set's other cards, so grading never accepts one of them as a typo. */
+  otherAnswers?: string[];
+  /** Answers of cards with the same prompt, which are just as right. */
+  alsoAccepted?: string[];
+  acceptAny?: boolean;
+  strict?: boolean;
 }
 
 export interface Card {
@@ -59,8 +76,8 @@ export interface TestQuestion {
   options?: string[];
   shownStatement?: string;
   expectedBoolean?: boolean;
-  /** Answers of the set's other cards, so grading never accepts one of them as a typo. */
-  otherAnswers?: string[];
+  promptSide: CardSide;
+  rules?: GradingRules;
 }
 
 export interface ImportRow {

@@ -21,12 +21,13 @@ export function SessionHeader({ mode, title, exit, exitLabel, children }: {
   );
 }
 
-export function SessionProgress({ position, total }: { position: number; total: number }) {
-  const percent = Math.min(100, Math.round((position / Math.max(1, total)) * 100));
+/** `value` runs from 0 to 1. `label` says where you are, such as “3 of 12”. */
+export function SessionProgress({ value, label }: { value: number; label: string }) {
+  const percent = Math.min(100, Math.round(value * 100));
   return (
     <div className="session-progress">
-      <div className="session-progress__track"><span style={{ width: `${percent}%` }} /></div>
-      <span className="session-progress__count">{position + 1} of {total}</span>
+      <div className="session-progress__track" role="progressbar" aria-label="Session progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
+      <span className="session-progress__count">{label}</span>
     </div>
   );
 }

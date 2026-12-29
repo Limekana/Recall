@@ -13,6 +13,8 @@ export const EMPTY_PROGRESS = (cardId: string, now = Date.now()): CardProgress =
 });
 
 export function chooseQuestionKind(progress: CardProgress, cardId: string): QuestionKind {
+  // Nobody can recall a card they have never seen.
+  if (progress.timesSeen === 0) return 'choice';
   const roll = seededNumber(`${cardId}:${progress.timesSeen}`) % 100;
   if (progress.mastery < 35) return roll < 78 ? 'choice' : 'typed';
   if (progress.mastery < 72) return roll < 48 ? 'choice' : 'typed';
@@ -52,8 +54,9 @@ export function applyAnswer(
 ): CardProgress {
   const progress = current ?? EMPTY_PROGRESS(cardId, event.answeredAt);
   const nextStreak = event.correct ? progress.streak + 1 : 0;
-  const recognitionGain = event.kind === 'choice' || event.kind === 'true-false' ? 8 : 14;
-  const gain = recognitionGain + Math.min(nextStreak, 4);
+  // Typing proves more than judging yourself, which proves more than picking from a list.
+  const formatGain = event.kind === 'typed' ? 14 : event.kind === 'self' ? 11 : 8;
+  const gain = formatGain + Math.min(nextStreak, 4);
   const penalty = event.kind === 'typed' ? 16 : 12;
   const mastery = clamp(progress.mastery + (event.correct ? gain : -penalty), 0, 100);
 

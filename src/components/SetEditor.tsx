@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Dialog } from './Dialog';
+import { SwitchRow } from './SwitchRow';
+import type { SetInput } from '../store/useRecallStore';
 import type { StudySet } from '../types';
+import { LanguageSelect } from './LanguageSelect';
 
 interface SetEditorProps {
   open: boolean;
   initial?: StudySet | null;
   onClose: () => void;
-  onSave: (values: { title: string; subject: string; tags: string[] }) => Promise<void>;
+  onSave: (values: SetInput) => Promise<void>;
 }
 
 export function SetEditor({ open, initial, onClose, onSave }: SetEditorProps) {
@@ -19,8 +22,14 @@ function SetEditorDialog({ initial, onClose, onSave }: Omit<SetEditorProps, 'ope
   const [title, setTitle] = useState(initial?.title ?? '');
   const [subject, setSubject] = useState(initial?.subject ?? '');
   const [tags, setTags] = useState(initialTags);
+  const [termLang, setTermLang] = useState(initial?.termLang);
+  const [definitionLang, setDefinitionLang] = useState(initial?.definitionLang);
+  const [needAll, setNeedAll] = useState(initial?.answerRule === 'all');
+  const [strict, setStrict] = useState(initial?.grading === 'strict');
   const [saving, setSaving] = useState(false);
-  const dirty = title !== (initial?.title ?? '') || subject !== (initial?.subject ?? '') || tags !== initialTags;
+  const dirty = title !== (initial?.title ?? '') || subject !== (initial?.subject ?? '') || tags !== initialTags
+    || termLang !== initial?.termLang || definitionLang !== initial?.definitionLang
+    || needAll !== (initial?.answerRule === 'all') || strict !== (initial?.grading === 'strict');
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -30,7 +39,11 @@ function SetEditorDialog({ initial, onClose, onSave }: Omit<SetEditorProps, 'ope
       await onSave({
         title,
         subject,
-        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        termLang,
+        definitionLang,
+        answerRule: needAll ? 'all' : 'any',
+        grading: strict ? 'strict' : 'lenient'
       });
       onClose();
     } finally {
@@ -54,6 +67,15 @@ function SetEditorDialog({ initial, onClose, onSave }: Omit<SetEditorProps, 'ope
             <span>Tags <em>optional, separated by commas</em></span>
             <input className="text-input" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="vocabulary, exam" />
           </label>
+          <details className="study-settings">
+            <summary>Study settings</summary>
+            <div className="study-settings__languages">
+              <LanguageSelect label="Term language" value={termLang} onChange={setTermLang} />
+              <LanguageSelect label="Definition language" value={definitionLang} onChange={setDefinitionLang} />
+            </div>
+            <SwitchRow label="Ask for every answer" description="When a card lists several, like “glad, happy”." checked={needAll} onChange={setNeedAll} />
+            <SwitchRow label="Strict spelling" description="Typos and missing accents count as wrong." checked={strict} onChange={setStrict} />
+          </details>
           {discardPrompt ?? (
             <div className="modal-card__actions">
               <button type="button" className="button button--ghost" onClick={requestClose}>Cancel</button>

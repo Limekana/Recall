@@ -78,7 +78,7 @@
 .completion h1 { max-width: 20ch; }
 .completion__score { margin-top: var(--space-2); font-family: var(--serif); font-size: clamp(4.5rem, 3rem + 7vw, 8rem); font-weight: 520; letter-spacing: -0.04em; line-height: 0.95; }
 .completion__score small { display: block; margin-top: var(--space-3); color: var(--muted); font-family: var(--sans); font-size: var(--text-body); font-weight: 450; letter-spacing: 0; line-height: 1.4; }
-.completion > p:not(.eyebrow) { max-width: 46ch; margin-top: var(--space-4); color: var(--muted); }
+.completion > p:not(.eyebrow) { max-width: 46ch; text-wrap: balance; margin-top: var(--space-4); color: var(--muted); }
 .completion .button-row { margin-top: var(--space-6); }
 
 /* Flashcards */
@@ -122,7 +122,7 @@ kbd { padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: 6px
   .answer-feedback { position: sticky; z-index: 2; bottom: max(12px, var(--safe-bottom)); grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding: 12px; box-shadow: 0 -12px 32px rgba(11, 13, 12, 0.7); }
   .answer-feedback__icon { width: 34px; height: 34px; }
   .answer-feedback__actions { grid-column: 1 / -1; }
-  .answer-feedback__actions .button { flex: 1; }
+  .answer-feedback__actions .button { flex: 1; padding-inline: 12px; white-space: nowrap; }
   .recall-controls { gap: var(--space-2); margin-top: var(--space-3); }
   .recall-button { padding-inline: 12px; }
   .recall-button > svg { display: none; }

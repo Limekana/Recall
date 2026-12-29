@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useDismiss } from '../lib/backStack';
 
 export interface MenuItem {
   label: string;
@@ -7,12 +8,17 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
-/** Button with a dropdown of actions. Closes on Escape, an outside press, and when focus leaves it. */
+/** Button with a dropdown of actions. Closes on Escape, Android's back button, an outside press, and when focus leaves it. */
 export function Menu({ label, icon, items }: { label: string; icon: ReactNode; items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+
+  useDismiss(open, () => {
+    setOpen(false);
+    button.current?.focus();
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -26,12 +32,6 @@ export function Menu({ label, icon, items }: { label: string; icon: ReactNode; i
 
   function onKeyDown(event: React.KeyboardEvent) {
     if (!open) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      setOpen(false);
-      button.current?.focus();
-      return;
-    }
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
     event.preventDefault();

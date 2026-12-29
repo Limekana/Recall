@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useDismiss } from '../lib/backStack';
 
 /**
- * Modal built on <dialog>, which keeps focus inside and the page behind inert. Escape, the close
- * button, Cancel and a click outside all go through `requestClose`, so typed text is never lost
- * without a question. Put `data-autofocus` on the field that should start focused.
+ * Modal built on <dialog>, which keeps focus inside and the page behind inert. Escape,
+ * Android's back button, the close button, Cancel and a click outside all go through `requestClose`,
+ * so typed text is never lost without a question. Put `data-autofocus` on the field that should start focused.
  */
 export function Dialog({ title, eyebrow, titleId, dirty, onClose, children }: {
   title: string;
@@ -45,6 +46,8 @@ export function Dialog({ title, eyebrow, titleId, dirty, onClose, children }: {
     dialog.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   }
 
+  useDismiss(true, () => { if (confirming && dirty) resume(); else requestClose(); });
+
   const discardPrompt = confirming && dirty ? (
     <div className="discard-bar" role="alert">
       <p>Discard your changes?</p>
@@ -60,13 +63,9 @@ export function Dialog({ title, eyebrow, titleId, dirty, onClose, children }: {
       ref={dialog}
       className="modal-card"
       aria-labelledby={titleId}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        if (confirming && dirty) resume();
-        else requestClose();
-      }}
-      // The Android back gesture closes a dialog without a key press.
+      // Escape is handled by useDismiss; this stops the browser from also closing the dialog itself.
+      onKeyDown={(event) => { if (event.key === 'Escape') event.preventDefault(); }}
+      // In a browser, Android's back gesture closes a dialog without a key press.
       onCancel={(event) => { event.preventDefault(); requestClose(); }}
       onClose={onClose}
       onMouseDown={(event) => {

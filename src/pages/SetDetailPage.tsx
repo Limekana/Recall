@@ -15,7 +15,8 @@ import {
   Plus,
   Search,
   Star,
-  Trash2
+  Trash2,
+  Volume2
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { CardEditor } from '../components/CardEditor';
@@ -23,6 +24,7 @@ import { MasteryBar } from '../components/MasteryBar';
 import { Menu } from '../components/Menu';
 import { SetEditor } from '../components/SetEditor';
 import { getDueCards } from '../engine/learningEngine';
+import { speechSupported } from '../lib/speech';
 import { useNow } from '../lib/useNow';
 import { useRecallStore } from '../store/useRecallStore';
 import type { Card } from '../types';
@@ -31,9 +33,10 @@ const studyModes = [
   { key: 'learn', title: 'Learn', description: 'Questions that start with your weakest cards', icon: BrainCircuit, path: 'study', className: ' mode-card--main mode-card--featured' },
   { key: 'flashcards', title: 'Flashcards', description: 'Flip through and grade yourself', icon: BookOpen, path: 'study', className: ' mode-card--main' },
   { key: 'test', title: 'Test', description: 'Get a score', icon: ClipboardCheck, path: 'test', className: '' },
-  { key: 'match', title: 'Match', description: 'Pair cards against the clock', icon: Gamepad2, path: 'match', className: '' },
-  { key: 'blast', title: 'Block Blast', description: 'Answer to earn blocks', icon: Grid3X3, path: 'blast', className: '' }
-] as const;
+  { key: 'match', title: 'Match', description: 'Race the clock', icon: Gamepad2, path: 'match', className: '' },
+  { key: 'blast', title: 'Block Blast', description: 'Answer to earn blocks', icon: Grid3X3, path: 'blast', className: '' },
+  ...(speechSupported ? [{ key: 'spell', title: 'Spell', description: 'Type what you hear', icon: Volume2, path: 'study', className: '' }] : [])
+];
 
 export function SetDetailPage() {
   const { setId = '' } = useParams();
@@ -132,7 +135,7 @@ export function SetDetailPage() {
       {cards.length > 0 && (
         <section className="section">
           <div className="section-heading"><h2>Study</h2></div>
-          <div className="mode-grid">
+          <div className={`mode-grid${studyModes.length % 2 ? '' : ' mode-grid--even'}`}>
             {studyModes.map(({ key, title, description, icon: Icon, path, className }) => (
               <Link key={key} to={path === 'study' ? `/study/${setId}/${key}` : `/${path}/${setId}`} className={`mode-card${className}`}>
                 <Icon size={className ? 26 : 22} />
