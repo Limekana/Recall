@@ -232,7 +232,8 @@ export function BlockBlastPage() {
 
   /** Pull the next card from the rotation and build a question for it (format follows mastery). */
   function drawQuestion(queue: string[]): { question: ActiveQuestion | null; queue: string[] } {
-    const [nextId, ...rest] = queue;
+    // Skip cards that a sync deleted during the game.
+    const [nextId, ...rest] = queue.filter((id) => cards.some((item) => item.id === id));
     const card = cards.find((item) => item.id === nextId);
     if (!card) return { question: null, queue };
     turn.current += 1;
@@ -301,7 +302,7 @@ export function BlockBlastPage() {
   function submitAnswer(given: string) {
     if (!active || miss) return;
     const { question } = active;
-    const typedGrade = question.kind === 'typed' ? gradeAnswer(given, question.answer) : null;
+    const typedGrade = question.kind === 'typed' ? gradeAnswer(given, question.answer, question.otherAnswers) : null;
     const correct = typedGrade ? typedGrade !== 'wrong' : given === question.answer;
     const before = useRecallStore.getState().progress[question.cardId];
     void answerCard(question.cardId, { correct, kind: question.kind, answeredAt: Date.now() });

@@ -4,8 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { SetCard } from '../components/SetCard';
 import { SetEditor } from '../components/SetEditor';
 import { RecallMark } from '../components/RecallMark';
-import { getDueCards } from '../engine/learningEngine';
+import { cardsInActiveSets, getDueCards } from '../engine/learningEngine';
 import { sortByRecentActivity } from '../lib/activity';
+import { useNow } from '../lib/useNow';
 import { useRecallStore } from '../store/useRecallStore';
 
 function greeting(): string {
@@ -29,7 +30,8 @@ export function HomePage() {
     () => sortByRecentActivity(sets.filter((item) => !item.archived), cards, progress, sessions),
     [cards, progress, sessions, sets]
   );
-  const dueCards = useMemo(() => getDueCards(cards, progress), [cards, progress]);
+  const now = useNow();
+  const dueCards = useMemo(() => getDueCards(cardsInActiveSets(cards, sets), progress, Math.max(now, Date.now())), [cards, now, progress, sets]);
   const answered = Object.values(progress).reduce((sum, item) => sum + item.timesSeen, 0);
   const weekAgo = Date.now() - 7 * 86_400_000;
   const weekSessions = sessions.filter((session) => session.finishedAt >= weekAgo).length;

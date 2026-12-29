@@ -1,4 +1,4 @@
-import type { AnswerEvent, Card, CardProgress, QuestionKind } from '../types';
+import type { AnswerEvent, Card, CardProgress, QuestionKind, StudySet } from '../types';
 import { clamp, seededNumber } from '../lib/utils';
 
 export const EMPTY_PROGRESS = (cardId: string, now = Date.now()): CardProgress => ({
@@ -19,12 +19,30 @@ export function chooseQuestionKind(progress: CardProgress, cardId: string): Ques
   return roll < 18 ? 'choice' : 'typed';
 }
 
+const DAY_MS = 86_400_000;
+/** Quizlet and SuperMemo-style schedules both grow the gap by a little more than double. */
+const MAX_INTERVAL_GROWTH = 2.5;
+
 function reviewDelayMs(mastery: number, correct: boolean, kind: QuestionKind, streak: number): number {
   if (!correct) return mastery < 35 ? 5 * 60_000 : 15 * 60_000;
   const typedBonus = kind === 'typed' ? 1.35 : 1;
   const streakBonus = 1 + Math.min(streak, 5) * 0.08;
   const baseDays = mastery >= 90 ? 30 : mastery >= 75 ? 14 : mastery >= 55 ? 7 : mastery >= 35 ? 3 : 1;
-  return Math.round(baseDays * typedBonus * streakBonus * 86_400_000);
+  return Math.round(baseDays * typedBonus * streakBonus * DAY_MS);
+}
+
+/**
+ * When to show the card next. Mastery sets how long the gap may be, but the gap can only grow from
+ * time that really passed since the last answer: ten correct answers in one evening prove
+ * short-term memory, so the card still returns tomorrow.
+ */
+function nextReviewAt(previous: CardProgress, mastery: number, event: AnswerEvent, streak: number): number {
+  const delay = reviewDelayMs(mastery, event.correct, event.kind, streak);
+  if (!event.correct) return event.answeredAt + delay;
+  const elapsed = previous.lastSeen === null ? 0 : Math.max(0, event.answeredAt - previous.lastSeen);
+  const earned = event.answeredAt + Math.min(delay, Math.max(DAY_MS, elapsed * MAX_INTERVAL_GROWTH));
+  // Extra practice before the due date never pulls the review closer.
+  return previous.timesSeen > 0 ? Math.max(earned, previous.nextReview) : earned;
 }
 
 export function applyAnswer(
@@ -47,8 +65,14 @@ export function applyAnswer(
     incorrectCount: progress.incorrectCount + (event.correct ? 0 : 1),
     streak: nextStreak,
     lastSeen: event.answeredAt,
-    nextReview: event.answeredAt + reviewDelayMs(mastery, event.correct, event.kind, nextStreak)
+    nextReview: nextReviewAt(progress, mastery, event, nextStreak)
   };
+}
+
+/** Cards of sets that aren't archived. Archiving a finished course also ends its reviews. */
+export function cardsInActiveSets(cards: Card[], sets: StudySet[]): Card[] {
+  const active = new Set(sets.filter((item) => !item.archived).map((item) => item.id));
+  return cards.filter((card) => active.has(card.setId));
 }
 
 export function getDueCards(cards: Card[], progress: Record<string, CardProgress>, now = Date.now()): Card[] {

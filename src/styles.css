@@ -1537,6 +1537,7 @@ textarea::placeholder {
 .answer-option:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--line-strong); background: var(--surface-raised); }
 .answer-option > span { display: grid; width: 29px; height: 29px; flex: 0 0 29px; place-items: center; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--muted); font-size: 9px; }
 .answer-option.is-correct { border-color: rgba(121,223,163,.4); background: rgba(121,223,163,.1); }
+.answer-option.is-wrong { border-color: rgba(255,130,116,.45); background: rgba(255,130,116,.1); }
 .typed-answer { display: flex; gap: 9px; }
 .typed-answer input { min-height: 58px; flex: 1; padding: 0 18px; border: 1px solid var(--line-strong); border-radius: 15px; outline: 0; color: var(--paper); background: var(--surface); font-family: var(--serif); font-size: 18px; }
 .typed-answer input:focus { border-color: rgba(234,255,98,.5); }

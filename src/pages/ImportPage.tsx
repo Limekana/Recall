@@ -44,7 +44,7 @@ export function ImportPage() {
         <div>
           <p className="eyebrow">Fast import</p>
           <h1>Paste. Preview. Learn.</h1>
-          <p>Copy rows from Excel, Sheets, or a vocabulary export. Tabs, commas, and semicolons are detected automatically.</p>
+          <p>Copy rows from Excel, Sheets, or a vocabulary export. Tabs, commas, semicolons, and spaced dashes are detected automatically.</p>
         </div>
         <div className="import-header__glyph" aria-hidden="true"><ClipboardPaste /></div>
       </header>

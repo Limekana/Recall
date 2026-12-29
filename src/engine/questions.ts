@@ -2,14 +2,15 @@ import type { Card, CardProgress, QuestionKind, TestQuestion } from '../types';
 import { chooseQuestionKind } from './learningEngine';
 import { getCardSide, seededNumber, seededShuffle } from '../lib/utils';
 
-export function buildOptions(card: Card, cards: Card[], reverse: boolean, count = 4): string[] {
+/** `seed` must change between questions: fixed options teach the position instead of the answer. */
+export function buildOptions(card: Card, cards: Card[], reverse: boolean, seed: string, count = 4): string[] {
   const { answer } = getCardSide(card, reverse);
   const distractors = cards
     .filter((candidate) => candidate.id !== card.id)
     .map((candidate) => getCardSide(candidate, reverse).answer)
     .filter((value, index, list) => value !== answer && list.indexOf(value) === index);
-  const selected = seededShuffle(distractors, `${card.id}:options`).slice(0, Math.max(0, count - 1));
-  return seededShuffle([answer, ...selected], `${card.id}:answer-position`);
+  const selected = seededShuffle(distractors, `${seed}:options`).slice(0, Math.max(0, count - 1));
+  return seededShuffle([answer, ...selected], `${seed}:answer-position`);
 }
 
 /**
@@ -21,6 +22,11 @@ export function writtenReverse(reverse: boolean): boolean {
   return !reverse;
 }
 
+function otherAnswers(card: Card, cards: Card[], reverse: boolean): string[] {
+  const { answer } = getCardSide(card, reverse);
+  return cards.map((candidate) => getCardSide(candidate, reverse).answer).filter((value) => value !== answer);
+}
+
 export function buildLearnQuestion(
   card: Card,
   cards: Card[],
@@ -29,13 +35,15 @@ export function buildLearnQuestion(
 ): TestQuestion {
   const kind = cards.length < 3 ? 'typed' : chooseQuestionKind(progress, card.id);
   const side = getCardSide(card, kind === 'typed' ? writtenReverse(reverse) : reverse);
+  const id = `${card.id}:${progress.timesSeen}`;
   return {
-    id: `${card.id}:${progress.timesSeen}`,
+    id,
     cardId: card.id,
     kind,
     prompt: side.prompt,
     answer: side.answer,
-    options: kind === 'choice' ? buildOptions(card, cards, reverse) : undefined
+    options: kind === 'choice' ? buildOptions(card, cards, reverse, id) : undefined,
+    otherAnswers: kind === 'typed' ? otherAnswers(card, cards, writtenReverse(reverse)) : undefined
   };
 }
 
@@ -72,7 +80,8 @@ export function buildTest(
       kind,
       prompt: side.prompt,
       answer: side.answer,
-      options: kind === 'choice' ? buildOptions(card, cards, reverse) : undefined
+      options: kind === 'choice' ? buildOptions(card, cards, reverse, `${seed}:${card.id}`) : undefined,
+      otherAnswers: kind === 'typed' ? otherAnswers(card, cards, writtenReverse(reverse)) : undefined
     };
   });
 }

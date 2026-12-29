@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectDelimiter, editDistance, gradeAnswer, isAnswerCorrect, parseImportText } from './utils';
+import { detectDelimiter, editDistance, gradeAnswer, isAnswerCorrect, parseImportText, seededNumber } from './utils';
 
 describe('spreadsheet import', () => {
   it('detects tab-separated rows', () => {
@@ -18,6 +18,28 @@ describe('spreadsheet import', () => {
     const rows = parseImportText('hej\nhello\ntack\nthank you');
     expect(rows).toHaveLength(2);
     expect(rows[0].cells).toEqual(['hej', 'hello']);
+  });
+
+  const cells = (text: string) => parseImportText(text).map((row) => row.cells);
+
+  it('keeps line pairs together when the definitions contain commas', () => {
+    expect(cells('hej\nhello, hi\ntack\nthanks, thank you')).toEqual([['hej', 'hello, hi'], ['tack', 'thanks, thank you']]);
+  });
+
+  it('does not cut off definitions with unquoted commas', () => {
+    expect(cells('cat, a small, furry animal\ndog, loyal')).toEqual([['cat', 'a small, furry animal'], ['dog', 'loyal']]);
+  });
+
+  it('treats a quote inside a cell as text', () => {
+    expect(cells('5" pipe\tfive inch\nhej\thello')).toEqual([['5" pipe', 'five inch'], ['hej', 'hello']]);
+  });
+
+  it('reads multi-line cells the way Excel copies them', () => {
+    expect(cells('a\t"line ""one""\nline two"\r\nb\tc')).toEqual([['a', 'line "one"\nline two'], ['b', 'c']]);
+  });
+
+  it('splits "term - definition" lists but not hyphenated words', () => {
+    expect(cells('hej - hello, hi\nväl-gjord – well made')).toEqual([['hej', 'hello, hi'], ['väl-gjord', 'well made']]);
   });
 
   it('marks malformed rows instead of guessing', () => {
@@ -47,6 +69,25 @@ describe('answer comparison', () => {
     expect(gradeAnswer('photosyn', 'photosynthesis')).toBe('wrong');
   });
 
+  it('tells apart answers that differ only in a meaningful symbol', () => {
+    for (const [given, expected] of [['C', 'C++'], ['5', '-5'], ['x<5', 'x>5'], ['Na', 'Na+']]) {
+      expect(gradeAnswer(given, expected), `${given} for ${expected}`).toBe('wrong');
+    }
+    expect(gradeAnswer('x>5', 'x > 5')).toBe('correct');
+    expect(gradeAnswer('?', '?')).toBe('correct');
+    expect(gradeAnswer('dont', 'don’t')).toBe('correct');
+  });
+
+  it('accepts missing accents but shows the spelling', () => {
+    expect(gradeAnswer('far', 'får')).toBe('typo');
+    expect(gradeAnswer('får', 'får')).toBe('correct');
+  });
+
+  it('never accepts another card’s answer as a typo', () => {
+    expect(gradeAnswer('hypotension', 'hypertension', ['hypotension'])).toBe('wrong');
+    expect(gradeAnswer('far', 'får', ['far'])).toBe('wrong');
+  });
+
   it('allows no typos on short words or numbers', () => {
     expect(gradeAnswer('hen', 'hej')).toBe('wrong');
     expect(gradeAnswer('1946', '1945')).toBe('wrong');
@@ -60,5 +101,13 @@ describe('answer comparison', () => {
   it('still rejects different or empty answers', () => {
     expect(isAnswerCorrect('hello', 'goodbye')).toBe(false);
     expect(isAnswerCorrect('!!!', 'Hi')).toBe(false);
+  });
+});
+
+describe('seeded randomness', () => {
+  it('spreads near-identical seeds evenly', () => {
+    const buckets = [0, 0, 0, 0];
+    for (let index = 0; index < 4000; index += 1) buckets[seededNumber(`round:${index}`) % 4] += 1;
+    buckets.forEach((count) => expect(Math.abs(count - 1000)).toBeLessThan(150));
   });
 });

@@ -15,7 +15,7 @@ const kindLabels: Record<QuestionKind, string> = {
 function answerIsCorrect(question: TestQuestion, answer: string | boolean | undefined): boolean {
   if (question.kind === 'true-false') return answer === question.expectedBoolean;
   if (typeof answer !== 'string') return false;
-  return question.kind === 'typed' ? isAnswerCorrect(answer, question.answer) : answer === question.answer;
+  return question.kind === 'typed' ? isAnswerCorrect(answer, question.answer, question.otherAnswers) : answer === question.answer;
 }
 
 export function TestPage() {

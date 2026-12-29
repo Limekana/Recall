@@ -59,6 +59,8 @@ export interface TestQuestion {
   options?: string[];
   shownStatement?: string;
   expectedBoolean?: boolean;
+  /** Answers of the set's other cards, so grading never accepts one of them as a typo. */
+  otherAnswers?: string[];
 }
 
 export interface ImportRow {

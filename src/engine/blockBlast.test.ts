@@ -4,6 +4,7 @@ import {
   BLAST_SHAPES,
   canPlaceShape,
   createBlastBoard,
+  createBlastTray,
   placeShape,
   shapeFitsBoard,
   trayHasMove
@@ -40,6 +41,11 @@ describe('Block Blast engine', () => {
     expect(result.clearedRows).toEqual([7]);
     expect(result.clearedColumns).toEqual([7]);
     expect(result.clearedCellCount).toBe(15);
+  });
+
+  it('deals varied trays', () => {
+    const trays = new Set(Array.from({ length: 2000 }, (_, round) => createBlastTray(`seed:${round}`).map((item) => item.id).join()));
+    expect(trays.size).toBeGreaterThan(900);
   });
 
   it('detects when a tray has no legal move', () => {

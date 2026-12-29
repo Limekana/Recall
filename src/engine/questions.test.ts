@@ -37,6 +37,23 @@ describe('question direction', () => {
   });
 });
 
+describe('multiple choice options', () => {
+  it('moves the answer and changes the distractors between askings', () => {
+    const set = Array.from({ length: 12 }, (_, index) => card(`c${index}`, `t${index}`, `d${index}`));
+    const layouts = new Set<string>();
+    const positions = new Set<number>();
+    for (let timesSeen = 0; timesSeen < 40; timesSeen += 1) {
+      const question = buildLearnQuestion(set[0], set, { ...EMPTY_PROGRESS('c0'), timesSeen }, false);
+      if (question.kind !== 'choice') continue;
+      expect(question.options).toContain('d0');
+      layouts.add(question.options!.join());
+      positions.add(question.options!.indexOf('d0'));
+    }
+    expect(positions.size).toBe(4);
+    expect(layouts.size).toBeGreaterThan(10);
+  });
+});
+
 describe('learn order', () => {
   it('puts new, weak and difficult cards first, keeping set order on ties', () => {
     const set = [card('a', 'a', 'a'), card('b', 'b', 'b'), card('c', 'c', 'c', true), card('d', 'd', 'd')];

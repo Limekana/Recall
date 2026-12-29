@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, CheckCircle2, Clock3, RefreshCw, ThumbsUp, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { EMPTY_PROGRESS, getDueCards } from '../engine/learningEngine';
+import { cardsInActiveSets, EMPTY_PROGRESS, getDueCards } from '../engine/learningEngine';
 import { buildLearnQuestion } from '../engine/questions';
 import { gradeAnswer } from '../lib/utils';
+import { useNow } from '../lib/useNow';
 import { useRecallStore } from '../store/useRecallStore';
 import type { CardProgress, QuestionKind, TestQuestion } from '../types';
 
@@ -25,7 +26,8 @@ export function ReviewPage() {
   const answerCard = useRecallStore((state) => state.answerCard);
   const reviseAnswer = useRecallStore((state) => state.reviseAnswer);
   const recordSession = useRecallStore((state) => state.recordSession);
-  const dueCards = useMemo(() => getDueCards(storedCards, progress), [storedCards, progress]);
+  const now = useNow();
+  const dueCards = useMemo(() => getDueCards(cardsInActiveSets(storedCards, sets), progress, Math.max(now, Date.now())), [now, progress, sets, storedCards]);
   const [queue, setQueue] = useState<string[] | null>(null);
   const [position, setPosition] = useState(0);
   const [typedAnswer, setTypedAnswer] = useState('');
@@ -34,6 +36,17 @@ export function ReviewPage() {
   const [weakIds, setWeakIds] = useState<string[]>([]);
   const startedAt = useRef(Date.now());
   const saved = useRef(false);
+  const typedInput = useRef<HTMLInputElement>(null);
+  // Sync can delete cards mid-session; drop them instead of falling out of the review.
+  const missing = new Set(queue?.filter((id) => !storedCards.some((card) => card.id === id)));
+  if (queue && missing.size) {
+    setQueue(queue.filter((id) => !missing.has(id)));
+    setPosition(position - queue.slice(0, position).filter((id) => missing.has(id)).length);
+    if (missing.has(queue[position])) {
+      setFeedback(null);
+      setTypedAnswer('');
+    }
+  }
   const current = storedCards.find((card) => card.id === queue?.[position]);
   const currentSet = sets.find((item) => item.id === current?.setId);
   const setCards = current ? storedCards.filter((card) => card.setId === current.setId) : [];
@@ -48,6 +61,10 @@ export function ReviewPage() {
   }
   const question = frozenQuestion.key === questionKey ? frozenQuestion.question : null;
   const complete = queue !== null && position >= queue.length;
+
+  useEffect(() => {
+    if (question?.kind === 'typed' && !feedback) typedInput.current?.focus();
+  }, [feedback, question]);
 
   useEffect(() => {
     if (!complete || saved.current || !queue?.length) return;
@@ -92,18 +109,18 @@ export function ReviewPage() {
     if (!current || !question || feedback) return;
     const before = progress[current.id];
     setFeedback({ correct, answer: question.answer, given, kind: question.kind, cardId: current.id, before, typo });
-    await answerCard(current.id, { correct, kind: question.kind, answeredAt: Date.now() });
     if (correct) setCorrectCount((value) => value + 1);
     else setWeakIds((items) => [...items, current.id]);
+    await answerCard(current.id, { correct, kind: question.kind, answeredAt: Date.now() });
   }
 
   async function override() {
     if (!feedback || feedback.correct) return;
     const { cardId, before, kind } = feedback;
     setFeedback({ ...feedback, correct: true, overridden: true });
-    await reviseAnswer(cardId, before, { correct: true, kind, answeredAt: Date.now() });
     setCorrectCount((value) => value + 1);
     setWeakIds((items) => items.filter((id) => id !== cardId));
+    await reviseAnswer(cardId, before, { correct: true, kind, answeredAt: Date.now() });
   }
 
   function next() {
@@ -140,14 +157,14 @@ export function ReviewPage() {
           {question.kind === 'choice' ? (
             <div className="answer-grid">
               {question.options?.map((option, index) => (
-                <button key={option} className={`answer-option${feedback && option === question.answer ? ' is-correct' : ''}`} disabled={Boolean(feedback)} onClick={() => void grade(option === question.answer)}>
+                <button key={option} className={`answer-option${!feedback ? '' : option === question.answer ? ' is-correct' : option === feedback.given ? ' is-wrong' : ''}`} disabled={Boolean(feedback)} onClick={() => void grade(option === question.answer, option)}>
                   <span>{String.fromCharCode(65 + index)}</span>{option}
                 </button>
               ))}
             </div>
           ) : (
-            <form className="typed-answer" onSubmit={(event) => { event.preventDefault(); if (!typedAnswer.trim()) return; const result = gradeAnswer(typedAnswer, question.answer); void grade(result !== 'wrong', typedAnswer.trim(), result === 'typo'); }}>
-              <input value={typedAnswer} onChange={(event) => setTypedAnswer(event.target.value)} placeholder="Type your answer…" disabled={Boolean(feedback)} autoFocus />
+            <form className="typed-answer" onSubmit={(event) => { event.preventDefault(); if (!typedAnswer.trim()) return; const result = gradeAnswer(typedAnswer, question.answer, question.otherAnswers); void grade(result !== 'wrong', typedAnswer.trim(), result === 'typo'); }}>
+              <input ref={typedInput} value={typedAnswer} onChange={(event) => setTypedAnswer(event.target.value)} placeholder="Type your answer…" disabled={Boolean(feedback)} autoComplete="off" />
               {!feedback && <button className="button button--primary" disabled={!typedAnswer.trim()}>Check answer</button>}
             </form>
           )}
@@ -157,7 +174,7 @@ export function ReviewPage() {
               <div>
                 <strong>{feedback.overridden ? 'Counted as correct' : feedback.typo ? 'Held strong — small typo' : feedback.correct ? 'Held strong' : 'Memory refreshed'}</strong>
                 {feedback.typo && <span>You wrote: {feedback.given} · Spelling: {feedback.answer}</span>}
-                {feedback.given !== undefined && !feedback.correct && <span>You wrote: {feedback.given}</span>}
+                {feedback.kind === 'typed' && !feedback.correct && <span>You wrote: {feedback.given}</span>}
                 <span>{feedback.correct && !feedback.overridden ? 'The next interval is longer.' : `Answer: ${feedback.answer}`}</span>
               </div>
               <div className="answer-feedback__actions">
