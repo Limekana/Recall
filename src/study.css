@@ -1,0 +1,64 @@
+/* Study controls shared by Learn, Flashcards, Review, Test, Spell and the games. */
+
+.speak-button { color: var(--muted); }
+.learn-prompt .speak-button { margin: 14px auto 0; }
+.flip-card-wrap { position: relative; }
+.flip-card-wrap__speak { position: absolute; top: 14px; right: 14px; z-index: 1; }
+.dont-know { display: block; min-height: 44px; margin: 10px auto 0; padding: 0 16px; font-size: 14px; }
+
+button.text-link { border: 0; cursor: pointer; background: none; }
+
+/* Self-graded questions */
+.self-answer { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.self-answer__text { display: flex; width: 100%; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 22px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); }
+.self-answer__text p { margin: 0; font-size: 17px; line-height: 1.55; overflow-wrap: anywhere; }
+.self-answer__actions { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 10px; }
+.self-answer .button { min-height: 52px; }
+
+/* Retyping a missed answer */
+.typed-answer--retype { flex-wrap: wrap; margin-top: 12px; }
+.typed-answer--retype input[aria-invalid='true'] { border-color: var(--danger); }
+.retype-hint { width: 100%; margin: 0; color: var(--danger); font-size: 13px; }
+
+/* Study options */
+.study-menu { position: relative; }
+.study-menu__panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: grid; width: min(310px, calc(100vw - 32px)); gap: 4px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow); }
+.study-menu__panel > .button { margin: 8px 0 4px; }
+.option-row { display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: space-between; gap: 16px; text-align: left; }
+.option-row > span { display: flex; flex-direction: column; gap: 2px; }
+.option-row strong { font-size: 14px; font-weight: 550; }
+.option-row small { color: var(--muted); font-size: 12px; }
+.switch { position: relative; width: 46px; height: 28px; flex: 0 0 46px; padding: 0; border: 1px solid var(--line-strong); border-radius: 99px; cursor: pointer; background: var(--ink-3); transition: background 140ms ease; }
+.switch::after { position: absolute; inset: -9px 0; content: ''; }
+.switch span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); transition: transform 140ms ease; }
+.switch.is-on { border-color: var(--signal); background: var(--signal); }
+.switch.is-on span { background: var(--ink); transform: translateX(18px); }
+.switch:disabled { cursor: not-allowed; opacity: .45; }
+.game-options { width: min(340px, 100%); margin: 6px auto 18px; }
+.game-header p.is-penalty { color: var(--danger); }
+
+/* Learn rounds */
+.round-summary { max-width: 620px; margin: clamp(36px, 8vh, 90px) auto 0; text-align: center; }
+.round-summary h1 { margin: 0 0 14px; font-size: clamp(34px, 5vw, 52px); line-height: 1.05; }
+.round-summary > p:not(.eyebrow) { color: var(--muted); font-size: 15px; }
+.round-summary ul { display: grid; gap: 8px; margin: 18px 0 26px; padding: 0; list-style: none; text-align: left; }
+.round-summary li { display: grid; gap: 3px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow-wrap: anywhere; }
+.round-summary li span { color: var(--muted); font-size: 14px; }
+
+/* Spell */
+.spell-setup { text-align: center; }
+.spell-setup .select-field { max-width: 320px; margin: 24px auto 0; text-align: left; }
+.spell-hint { margin: 16px 0 0; color: var(--muted); font-size: 16px; }
+.spell-stage .text-link { min-height: 44px; margin-top: 8px; font-size: 14px; }
+.answer-feedback .spelling { font-size: 21px; letter-spacing: .04em; }
+.answer-feedback .spelling span { color: var(--paper); font-size: inherit; }
+.answer-feedback .spelling .is-missed { color: var(--danger); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Set settings */
+.select-field { display: grid; gap: 7px; font-size: 13px; }
+.select-field select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; color: var(--paper); background: var(--ink-2); }
+.study-settings summary { min-height: 44px; padding: 12px 0; cursor: pointer; font-size: 14px; }
+.study-settings[open] { display: grid; gap: 14px; }
+.study-settings__languages { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.study-settings .check-row { padding: 6px 0; }
+.form-stack .study-settings .check-row span { font-size: 13px; font-weight: 450; letter-spacing: 0; line-height: 1.5; text-transform: none; }

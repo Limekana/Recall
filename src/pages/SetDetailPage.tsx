@@ -15,12 +15,15 @@ import {
   Plus,
   Search,
   Star,
-  Trash2
+  Trash2,
+  Volume2
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { CardEditor } from '../components/CardEditor';
 import { MasteryBar } from '../components/MasteryBar';
 import { SetEditor } from '../components/SetEditor';
+import { useDismiss } from '../lib/backStack';
+import { speechSupported } from '../lib/speech';
 import { useRecallStore } from '../store/useRecallStore';
 import type { Card } from '../types';
 
@@ -29,8 +32,9 @@ const studyModes = [
   { key: 'learn', title: 'Learn', description: 'Adaptive questions that grow with you', icon: BrainCircuit, path: 'study' },
   { key: 'test', title: 'Test', description: 'Check what you can recall unaided', icon: ClipboardCheck, path: 'test' },
   { key: 'match', title: 'Match', description: 'Pair terms against the clock', icon: Gamepad2, path: 'match' },
-  { key: 'blast', title: 'Block Blast', description: 'Recall cards to build and clear', icon: Grid3X3, path: 'blast' }
-] as const;
+  { key: 'blast', title: 'Block Blast', description: 'Recall cards to build and clear', icon: Grid3X3, path: 'blast' },
+  ...(speechSupported ? [{ key: 'spell', title: 'Spell', description: 'Listen and type the word', icon: Volume2, path: 'study' }] : [])
+];
 
 export function SetDetailPage() {
   const { setId = '' } = useParams();
@@ -40,6 +44,7 @@ export function SetDetailPage() {
   const [cardEditorOpen, setCardEditorOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<Card | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  useDismiss(menuOpen, () => setMenuOpen(false));
   const sets = useRecallStore((state) => state.sets);
   const allCards = useRecallStore((state) => state.cards);
   const progress = useRecallStore((state) => state.progress);

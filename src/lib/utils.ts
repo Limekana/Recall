@@ -1,4 +1,4 @@
-import type { Card, ImportRow } from '../types';
+import type { Card, GradingRules, ImportRow } from '../types';
 
 export function makeId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID()}`;
@@ -37,6 +37,30 @@ function stripPunctuation(value: string): string {
     .trim();
 }
 
+/**
+ * Splits "glad, happy", "han/hon" or "a; b" into its answers. Commas inside numbers ("3,14"),
+ * anything in parentheses, and short slashed units ("km/h") stay together.
+ */
+export function splitAnswers(answer: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let depth = 0;
+  for (let i = 0; i < answer.length; i += 1) {
+    const character = answer[i];
+    if (character === '(') depth += 1;
+    if (character === ')') depth = Math.max(0, depth - 1);
+    const decimal = character === ',' && /\d/.test(answer[i - 1] ?? '') && /\d/.test(answer[i + 1] ?? '');
+    const unit = character === '/' && !/\p{L}{3}\s*$|\s$/u.test(current);
+    if (depth === 0 && /[,;/]/.test(character) && !decimal && !unit) {
+      parts.push(current);
+      current = '';
+    } else {
+      current += character;
+    }
+  }
+  return [...parts, current].map((part) => part.trim()).filter(Boolean);
+}
+
 /** Every accepted spelling of an answer: as written, and without parenthesised asides. */
 function answerVariants(answer: string): string[] {
   const expected = normalizeAnswer(answer);
@@ -70,23 +94,28 @@ function typoAllowance(expected: string): number {
 export type AnswerGrade = 'correct' | 'typo' | 'wrong';
 
 /**
- * Lenient typed-answer grading: case, punctuation and extra spaces are ignored, and
- * parenthesised parts of the expected answer are optional ("mitochondria (organelle)").
- * Missing accents ("far" for "får") and a small typo on longer answers still count, but are
- * reported as 'typo' so the learner sees the right spelling. An answer that belongs to another
- * card (`otherAnswers`) is never a typo: "hypotension" is wrong for "hypertension".
+ * Typed-answer grading. Case, punctuation and extra spaces are ignored, and parenthesised parts of
+ * the expected answer are optional ("mitochondria (organelle)"). Several answers ("glad, happy") are
+ * accepted in any order, and one is enough when `acceptAny` is set.
+ * Unless `strict`, missing accents ("far" for "får") and a small typo on longer answers still count,
+ * reported as 'typo' so the learner sees the right spelling. An answer that belongs to another card
+ * is never a typo: "hypotension" is wrong for "hypertension".
  * Anything else is left to the learner's "I was right" override.
  */
-export function gradeAnswer(input: string, answer: string, otherAnswers: string[] = []): AnswerGrade {
+export function gradeAnswer(input: string, answer: string, rules: GradingRules = {}): AnswerGrade {
   const raw = normalizeAnswer(input);
   if (!raw) return 'wrong';
+  const accepted = [answer, ...(rules.alsoAccepted ?? [])];
   // Covers answers made only of symbols, which punctuation stripping would empty.
-  if (raw === normalizeAnswer(answer)) return 'correct';
+  if (accepted.some((item) => normalizeAnswer(item) === raw)) return 'correct';
   const given = stripPunctuation(raw);
   if (!given) return 'wrong';
-  const variants = answerVariants(answer);
+  const withParts = (item: string) => [item, ...(rules.acceptAny ? splitAnswers(item) : [])].flatMap(answerVariants);
+  const variants = accepted.flatMap(withParts);
   if (variants.includes(given)) return 'correct';
-  if (otherAnswers.some((other) => answerVariants(other).includes(given))) return 'wrong';
+  const parts = (value: string) => splitAnswers(value).map((part) => stripPunctuation(normalizeAnswer(part))).sort().join('|');
+  if (accepted.some((item) => splitAnswers(item).length > 1 && parts(item) === parts(input))) return 'correct';
+  if (rules.strict || rules.otherAnswers?.some((other) => withParts(other).includes(given))) return 'wrong';
   const folded = foldDiacritics(given);
   return variants.some((variant) => {
     const expected = foldDiacritics(variant);
@@ -94,8 +123,28 @@ export function gradeAnswer(input: string, answer: string, otherAnswers: string[
   }) ? 'typo' : 'wrong';
 }
 
-export function isAnswerCorrect(input: string, answer: string, otherAnswers: string[] = []): boolean {
-  return gradeAnswer(input, answer, otherAnswers) !== 'wrong';
+export function isAnswerCorrect(input: string, answer: string, rules?: GradingRules): boolean {
+  return gradeAnswer(input, answer, rules) !== 'wrong';
+}
+
+/** Marks which letters of `expected` were typed, in order, to show where a spelling went wrong. */
+export function spellingDiff(given: string, expected: string): { letter: string; ok: boolean }[] {
+  const a = [...given.trim().toLocaleLowerCase().normalize('NFC')];
+  const letters = [...expected.trim().normalize('NFC')];
+  const b = letters.map((letter) => letter.toLocaleLowerCase());
+  const best = Array.from({ length: a.length + 1 }, () => Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      best[i][j] = a[i] === b[j] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+    }
+  }
+  let i = 0;
+  return letters.map((letter, j) => {
+    while (i < a.length && a[i] !== b[j] && best[i + 1][j] >= best[i][j + 1]) i += 1;
+    const ok = i < a.length && a[i] === b[j];
+    if (ok) i += 1;
+    return { letter, ok };
+  });
 }
 
 /** FNV-1a with a final avalanche, so near-identical seeds ("x:0", "x:1") give unrelated values. */

@@ -43,13 +43,13 @@ Quizlet's code or private APIs. The blog posts are from 2017 and 2022, so today'
 
 | Quizlet Plus feature | Recall |
 |---|---|
-| Learn beyond a few free rounds | Has it, but a card is done after one correct multiple-choice answer |
+| Learn beyond a few free rounds | Has it, unlimited. A card is done only after a typed or self-graded answer |
 | Test beyond one free test per set | Has it, unlimited |
 | Progress by term | Has it |
 | Offline study | Has it, and works fully offline |
-| Smart grading | Typos, accents and optional parentheses. No synonyms or multiple answers |
-| Study only starred terms | Missing: stars only move cards earlier in Learn |
-| Text-to-speech, Spell | Missing |
+| Smart grading | Typos, accents, optional parentheses, one of several listed answers, and a strict setting per set. No synonyms |
+| Study only starred terms | Has it, in every mode |
+| Text-to-speech, Spell | Has both, using the device's own voices |
 | Images and rich text | Missing |
 | AI practice tests, study guides, Expert Solutions | Missing |
 

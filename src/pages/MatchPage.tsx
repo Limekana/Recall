@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Clock3, RotateCcw, Trophy, X } from 'lucide-react';
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { StarredOption } from '../components/StudyMenu';
+import { useStudyCards } from '../lib/useStudyCards';
 import { seededShuffle } from '../lib/utils';
 import { useRecallStore } from '../store/useRecallStore';
 import type { Card } from '../types';
 
 const PAIRS_PER_ROUND = 8;
+/** Added per wrong pair, so guessing isn't the fastest way to clear the board. */
+const PENALTY_SECONDS = 1;
 
 interface MatchTile {
   id: string;
@@ -27,9 +31,7 @@ function deal(cards: Card[]): { cards: Card[]; tiles: MatchTile[] } {
 
 export function MatchPage() {
   const { setId = '' } = useParams();
-  const studySet = useRecallStore((state) => state.sets.find((item) => item.id === setId));
-  const storedCards = useRecallStore((state) => state.cards);
-  const cards = storedCards.filter((card) => card.setId === setId);
+  const { studySet, cards, starredCount, starredOnly, setStarredOnly } = useStudyCards(setId, 2);
   const sessions = useRecallStore((state) => state.sessions);
   const recordSession = useRecallStore((state) => state.recordSession);
   // Held in state so a sync during the game can't change the board.
@@ -39,7 +41,10 @@ export function MatchPage() {
   const [matched, setMatched] = useState<string[]>([]);
   const [mismatch, setMismatch] = useState<string[]>([]);
   const [locked, setLocked] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
+  const [clock, setElapsed] = useState(0);
+  const [misses, setMisses] = useState(0);
+  const [weakIds, setWeakIds] = useState<string[]>([]);
+  const elapsed = clock + misses * PENALTY_SECONDS;
   const [previousBest, setPreviousBest] = useState(Number.POSITIVE_INFINITY);
   const startedAt = useRef(0);
   const saved = useRef(false);
@@ -66,10 +71,10 @@ export function MatchPage() {
       finishedAt: Date.now(),
       score: roundCards.length,
       total: roundCards.length,
-      weakCardIds: [],
-      metadata: { seconds }
+      weakCardIds: weakIds,
+      metadata: { seconds, misses }
     });
-  }, [complete, elapsed, recordSession, roundCards.length, setId]);
+  }, [complete, elapsed, misses, recordSession, roundCards.length, setId, weakIds]);
 
   if (!studySet) return <Navigate to="/library" replace />;
 
@@ -80,6 +85,8 @@ export function MatchPage() {
     setMatched([]);
     setMismatch([]);
     setElapsed(0);
+    setMisses(0);
+    setWeakIds([]);
     setStarted(true);
     setLocked(false);
     saved.current = false;
@@ -106,6 +113,8 @@ export function MatchPage() {
       setSelected(null);
       return;
     }
+    setMisses((value) => value + 1);
+    setWeakIds((items) => [...new Set([...items, selected.cardId, tile.cardId])]);
     setMismatch([selected.id, tile.id]);
     setLocked(true);
     window.setTimeout(() => {
@@ -127,8 +136,9 @@ export function MatchPage() {
         <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered game-exit" aria-label="Exit game"><X /></Link>
         <div className="game-intro__art" aria-hidden="true"><span>term</span><span>meaning</span></div>
         <p className="eyebrow">Match</p><h1>Find the pair.<br />Beat the clock.</h1>
-        <p>Clear {Math.min(cards.length, PAIRS_PER_ROUND)} pairs as quickly as you can. Terms and definitions are shuffled every round.</p>
+        <p>Clear {Math.min(cards.length, PAIRS_PER_ROUND)} pairs as quickly as you can. A wrong pair adds {PENALTY_SECONDS} second.</p>
         {Number.isFinite(best) && <div className="personal-best"><Trophy size={17} /> Personal best <strong>{best.toFixed(1)}s</strong></div>}
+        <div className="game-options"><StarredOption count={starredCount} min={2} value={starredOnly} onChange={setStarredOnly} /></div>
         <button className="button button--accent" onClick={startRound}>Start matching</button>
       </div>
     );
@@ -141,7 +151,7 @@ export function MatchPage() {
         <Trophy />
         <p className="eyebrow">{isBest ? 'New personal best' : 'Board cleared'}</p>
         <h1>{elapsed.toFixed(1)}<small>seconds</small></h1>
-        <p>{roundCards.length} pairs matched without a hint.</p>
+        <p>{roundCards.length} pairs, {misses ? `${misses} wrong ${misses === 1 ? 'try' : 'tries'} (+${misses * PENALTY_SECONDS} s)` : 'no wrong tries'}.</p>
         <div className="button-row button-row--center"><button className="button button--secondary" onClick={startRound}><RotateCcw size={18} /> Play again</button><Link to={`/sets/${setId}`} className="button button--primary">Back to set</Link></div>
       </div>
     );
@@ -149,7 +159,7 @@ export function MatchPage() {
 
   return (
     <div className="focus-page match-game">
-      <header className="game-header"><Link to={`/sets/${setId}`} className="icon-button icon-button--bordered"><X /></Link><div><span>Match</span><strong>{studySet.title}</strong></div><p><Clock3 size={17} /> {elapsed.toFixed(1)}s</p></header>
+      <header className="game-header"><Link to={`/sets/${setId}`} className="icon-button icon-button--bordered"><X /></Link><div><span>Match</span><strong>{studySet.title}</strong></div><p className={mismatch.length ? 'is-penalty' : ''}><Clock3 size={17} /> {elapsed.toFixed(1)}s</p></header>
       <div className="match-grid">
         {tiles.map((tile) => {
           const isMatched = matched.includes(tile.id);

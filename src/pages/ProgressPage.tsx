@@ -13,7 +13,7 @@ const modeNames = {
   test: 'Test',
   match: 'Match',
   rapid: 'Rapid Fire',
-  blast: 'Block Blast'
+  blast: 'Block Blast', spell: 'Spell'
 };
 
 export function ProgressPage() {

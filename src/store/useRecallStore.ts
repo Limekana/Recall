@@ -4,10 +4,22 @@ import { makeId } from '../lib/utils';
 import { recallRepository } from '../db/repository';
 import type { AnswerEvent, Card, CardProgress, StudySession, StudySet } from '../types';
 
-interface SetInput {
+type StudySettings = Pick<StudySet, 'termLang' | 'definitionLang' | 'answerRule' | 'grading'>;
+
+export interface SetInput extends StudySettings {
   title: string;
   subject?: string;
   tags?: string[];
+}
+
+/** Only settings that differ from the default are stored. */
+function studySettings({ termLang, definitionLang, answerRule, grading }: StudySettings): StudySettings {
+  return {
+    ...(termLang && { termLang }),
+    ...(definitionLang && { definitionLang }),
+    ...(answerRule === 'all' && { answerRule }),
+    ...(grading === 'strict' && { grading })
+  };
 }
 
 interface CardInput {
@@ -81,6 +93,7 @@ export const useRecallStore = create<RecallState>((set, get) => ({
       title: input.title.trim(),
       subject: input.subject?.trim() ?? '',
       tags: input.tags?.map((tag) => tag.trim()).filter(Boolean) ?? [],
+      ...studySettings(input),
       archived: false,
       createdAt: now,
       updatedAt: now
@@ -111,8 +124,14 @@ export const useRecallStore = create<RecallState>((set, get) => ({
   updateSet: async (setId, input) => {
     const existing = get().sets.find((item) => item.id === setId);
     if (!existing) return;
+    const kept = { ...existing };
+    delete kept.termLang;
+    delete kept.definitionLang;
+    delete kept.answerRule;
+    delete kept.grading;
     const updated: StudySet = {
-      ...existing,
+      ...kept,
+      ...studySettings(input),
       title: input.title.trim(),
       subject: input.subject?.trim() ?? '',
       tags: input.tags?.map((tag) => tag.trim()).filter(Boolean) ?? [],
@@ -128,7 +147,8 @@ export const useRecallStore = create<RecallState>((set, get) => ({
     const duplicate = await get().createSet({
       title: `${source.title} — copy`,
       subject: source.subject,
-      tags: source.tags
+      tags: source.tags,
+      ...studySettings(source)
     });
     const sourceCards = get().cards.filter((card) => card.setId === setId);
     await get().importCards(
