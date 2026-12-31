@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_PROGRESS, orderForLearning } from './learningEngine';
-import { buildLearnQuestion, buildTest, buildOptions, buildQuestion, recallKind } from './questions';
+import { buildLearnQuestion, buildTest, buildOptions, buildQuestion, recallKind, LONG_OPTION } from './questions';
 import type { Card } from '../types';
 
 const card = (id: string, term: string, definition: string, starred = false): Card => ({
@@ -51,6 +51,41 @@ describe('multiple choice options', () => {
     }
     expect(positions.size).toBe(4);
     expect(layouts.size).toBeGreaterThan(10);
+  });
+});
+
+describe('Block Blast choice questions', () => {
+  const long = (n: number) => `${'a long definition that fills the line '.repeat(3)}${n}`;
+  const set = Array.from({ length: 6 }, (_, index) => card(`c${index}`, `term ${index}`, long(index)));
+
+  it('asks for the term when the definitions are too long to list four of them', () => {
+    let choices = 0;
+    for (let timesSeen = 0; timesSeen < 40; timesSeen += 1) {
+      const question = buildLearnQuestion(set[0], set, { ...EMPTY_PROGRESS('c0'), timesSeen }, false, {}, 'choice');
+      if (question.kind !== 'choice') continue;
+      choices += 1;
+      expect(question.options!.every((option) => option.length <= LONG_OPTION)).toBe(true);
+      expect(question.prompt).toBe(long(0));
+      expect(question.answer).toBe('term 0');
+      expect(question.promptSide).toBe('definition');
+    }
+    expect(choices).toBeGreaterThan(0);
+  });
+
+  it('keeps the usual direction when the definitions are short', () => {
+    const short = Array.from({ length: 6 }, (_, index) => card(`s${index}`, `term ${index}`, `def ${index}`));
+    for (let timesSeen = 0; timesSeen < 40; timesSeen += 1) {
+      const question = buildLearnQuestion(short[0], short, { ...EMPTY_PROGRESS('s0'), timesSeen }, false, {}, 'choice');
+      if (question.kind === 'choice') expect(question.answer).toBe('def 0');
+    }
+  });
+
+  it('keeps the usual direction when the terms are just as long', () => {
+    const both = Array.from({ length: 6 }, (_, index) => card(`b${index}`, long(index + 10), long(index)));
+    for (let timesSeen = 0; timesSeen < 40; timesSeen += 1) {
+      const question = buildLearnQuestion(both[0], both, { ...EMPTY_PROGRESS('b0'), timesSeen }, false, {}, 'choice');
+      if (question.kind === 'choice') expect(question.answer).toBe(long(0));
+    }
   });
 });
 

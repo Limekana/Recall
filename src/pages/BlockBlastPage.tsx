@@ -13,7 +13,7 @@ import {
 } from '../engine/blockBlast';
 import { textSize } from '../components/textSize';
 import { EMPTY_PROGRESS } from '../engine/learningEngine';
-import { buildLearnQuestion } from '../engine/questions';
+import { buildLearnQuestion, LONG_OPTION } from '../engine/questions';
 import { StarredOption } from '../components/StudyMenu';
 import { SpeakButton } from '../components/SpeakButton';
 import { useStudyCards } from '../lib/useStudyCards';
@@ -144,7 +144,7 @@ function BlastOptions({ options, onChoose }: { options: string[]; onChoose: (opt
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
-  const long = options.some((option) => option.length > 60);
+  const long = options.some((option) => option.length > LONG_OPTION);
   return <div className={`blast-options${long ? ' is-long' : ''}`}>{options.map((option) => <button key={option} onClick={() => onChoose(option)}>{option}</button>)}</div>;
 }
 
