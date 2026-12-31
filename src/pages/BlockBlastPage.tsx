@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, Lock, RotateCcw, ThumbsUp, Trophy, X } from 'lucide-react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
@@ -62,6 +62,8 @@ interface DragState {
 const DRAG_THRESHOLD = 6;
 const TOUCH_LIFT = 34;
 const TRAY_SIZE = 3;
+/** Below this width the cells are too small to aim at with a finger. */
+const COMFORTABLE_BOARD = 272;
 
 function makeTray(round: number, seed: string): BlastPiece[] {
   return createBlastTray(`${seed}:shapes:${round}`, TRAY_SIZE).map((shape, index) => ({
@@ -166,6 +168,7 @@ export function BlockBlastPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredCell, setHoveredCell] = useState<[number, number] | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [boardIsSmall, setBoardIsSmall] = useState(false);
   const [invalidCell, setInvalidCell] = useState<string | null>(null);
   const [clearedCells, setClearedCells] = useState<Set<string>>(() => new Set());
   const [round, setRound] = useState(0);
@@ -188,6 +191,8 @@ export function BlockBlastPage() {
 
   const draggedPiece = drag ? tray.find((piece) => piece.instanceId === drag.pieceId) : undefined;
   const selectedPiece = tray.find((piece) => piece.instanceId === selectedId && piece.charged);
+  // On a full phone screen the question folds away while a piece is in hand, and the board grows.
+  const placing = boardIsSmall && Boolean(drag?.moved || selectedPiece);
   // Placed pieces were earned too, so the meter counts them alongside charged ones.
   const earned = TRAY_SIZE - tray.length + tray.filter((piece) => piece.charged).length;
   const bestScore = sessions
@@ -217,6 +222,17 @@ export function BlockBlastPage() {
       clearing
     };
   }, [board, drag, draggedPiece, hoveredCell, selectedPiece]);
+
+  // Each question leaves the board a different height. With a piece in hand it has its full size.
+  useLayoutEffect(() => {
+    if (!placing && boardRef.current) setBoardIsSmall(boardRef.current.offsetWidth < COMFORTABLE_BOARD);
+  }, [active, miss, phase, placing]);
+
+  // The board has just changed size, so aim at where its cells are now.
+  useLayoutEffect(() => {
+    const geometry = placing ? measureBoard(boardRef.current) : null;
+    if (geometry) setDrag((current) => current && { ...current, geometry });
+  }, [placing]);
 
   useEffect(() => () => {
     window.clearTimeout(flashTimer.current);
@@ -503,7 +519,7 @@ export function BlockBlastPage() {
   const ghost = drag?.moved && draggedPiece ? ghostPosition(drag, draggedPiece.shape) : null;
 
   return (
-    <div className={`focus-page blast-game${drag?.moved ? ' is-dragging' : ''}`}>
+    <div className={`focus-page blast-game${drag?.moved ? ' is-dragging' : ''}${placing ? ' is-placing' : ''}`}>
       <header className="blast-hud">
         <h1 className="sr-only">Block Blast</h1>
         <Link to={`/sets/${setId}`} className="icon-button icon-button--bordered" aria-label="Exit game"><X size={20} /></Link>
@@ -517,7 +533,7 @@ export function BlockBlastPage() {
           <div className="blast-charge">
             {Array.from({ length: TRAY_SIZE }, (_, index) => <i key={index} className={index < earned ? 'is-on' : ''} />)}
             <span>{earned} of {TRAY_SIZE} earned</span>
-            {flash && question && !miss && <em className="blast-flash">{flash}</em>}
+            {placing && !drag ? <em className="blast-flash">Tap a cell</em> : flash && question && !miss && <em className="blast-flash">{flash}</em>}
           </div>
           {miss ? (
             <div className="blast-miss">
