@@ -80,12 +80,27 @@ export function buildLearnQuestion(
   progress: CardProgress,
   reverse: boolean,
   settings: AnswerSettings = {},
-  /** Block Blast has no self-graded view, so it asks long answers as multiple choice. */
+  /**
+   * Block Blast has no self-graded view, so it asks long answers as multiple choice. It also
+   * has to fit four options on a phone screen, so choices ask the other way round when that
+   * makes the options shorter.
+   */
   longAnswer: 'self' | 'choice' = 'self'
 ): TestQuestion {
   let kind: 'choice' | 'typed' | 'self' = cards.length >= 3 && chooseQuestionKind(progress, card.id) === 'choice' ? 'choice' : 'typed';
   if (kind === 'typed' && recallKind(card, reverse) === 'self') kind = longAnswer;
-  return buildQuestion({ id: `${card.id}:${progress.timesSeen}`, card, cards, kind, reverse, settings });
+  const input = { id: `${card.id}:${progress.timesSeen}`, card, cards, kind, reverse, settings };
+  const question = buildQuestion(input);
+  if (longAnswer !== 'choice' || question.kind !== 'choice' || longestOption(question) <= LONG_OPTION) return question;
+  const flipped = buildQuestion({ ...input, reverse: !reverse });
+  return flipped.kind === 'choice' && longestOption(flipped) < longestOption(question) ? flipped : question;
+}
+
+/** Option text past this is laid out one per row, which needs more height than a phone has to spare. */
+export const LONG_OPTION = 60;
+
+function longestOption(question: TestQuestion): number {
+  return Math.max(0, ...(question.options ?? []).map((option) => option.length));
 }
 
 export function buildTest(

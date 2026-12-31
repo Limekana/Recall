@@ -82,7 +82,7 @@ The v1 algorithm is deliberately simple and testable, not presented as scientifi
 - Review intervals grow at most 2.5× the time that really passed since the last answer, so cramming a card still brings it back the next day.
 - Wrong answers reduce mastery, clear the streak, and schedule a near-term review.
 - Learn (`src/engine/learnSession.ts`) asks rounds of 7. A card below 35 mastery starts with multiple choice, and only a typed or self-graded answer finishes it. Missed cards open the next round.
-- Review and Block Blast pick the format from mastery: low-mastery cards mostly use multiple choice, high-mastery cards mostly recall. The choice is deterministic for a given card and attempt count.
+- Review and Block Blast pick the format from mastery: low-mastery cards mostly use multiple choice, high-mastery cards mostly recall. The choice is deterministic for a given card and attempt count. Block Blast asks for the term when the definitions are too long to list as four answers on a phone.
 - Answers longer than 60 characters or 8 words are self-graded instead of typed.
 
 The engine can later be replaced with FSRS without changing the UI or storage boundary.
